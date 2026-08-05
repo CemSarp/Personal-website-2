@@ -1,0 +1,17 @@
+{
+  "title": "ERP Consultancy Intern",
+  "company": "IAS (Industrial Application Software)",
+  "type": "Internship",
+  "startDate": "2025-04-01",
+  "endDate": "2025-05-01",
+  "location": "Izmir, Turkey",
+  "accentColor": "#22d3ee",
+  "emoji": "💼",
+  "summary": "Contributed to ERP implementation and customization processes within the caniasERP consultancy department.",
+  "highlights": [
+    "Received training on the PRJ, SYS, and DEV modules and the proprietary TROIA development language.",
+    "Supported a company vehicle-management application by creating database tables, classes, dialogs, transactions, backend logic, and frontend GUI elements.",
+    "Learned practical ERP consulting, system configuration, and client-oriented customization."
+  ],
+  "tags": ["ERP", "caniasERP", "TROIA", "Database", "GUI", "Consultancy"]
+}

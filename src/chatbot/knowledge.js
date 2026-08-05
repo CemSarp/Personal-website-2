@@ -1,10 +1,9 @@
 import education from './education.json'
-import experience from './experience.json'
 import skills from './skills.json'
 import coursework from './coursework.json'
 import extracurriculars from './extracurriculars.json'
 import faq from './faq.json'
-import { projects as siteProjects } from '../data/projects.js'
+import { experiences as siteExperiences, projects as siteProjects } from '../content/index.js'
 
 function normalize(text) {
     return String(text || '')
@@ -80,8 +79,8 @@ function buildTechToProjectLinks(projects) {
             }
         })
 
-            ; (project.bullets || []).forEach((bullet) => {
-                tokenize(bullet).forEach((token) => {
+        ; (project.highlights || []).forEach((highlight) => {
+                tokenize(highlight).forEach((token) => {
                     if (['react', 'native', 'mongodb', 'jwt', 'websockets', 'java', 'php', 'mysql', 'python', 'xampp'].includes(token)) {
                         add(token, project.title)
                     }
@@ -207,30 +206,30 @@ export function buildKnowledgeBase() {
         keywords: cleanKeywords(['soft skills', 'teamwork', 'problem solving', 'communication', 'research', ...skills.softSkills.map((item) => normalize(item))])
     })
 
-    experience.forEach((item) => {
+    siteExperiences.forEach((item) => {
         entries.push({
-            id: `experience-${slugify(item.company)}`,
+            id: `experience-${item.id}`,
             type: 'experience',
             topic: 'experience',
-            source: item.source || 'cv',
+            source: 'site-experiences',
             priority: 10,
             title: `Experience · ${item.company}`,
-            text: `${item.company}. ${item.role}. ${item.summary} ${item.highlights.join(' ')} Technologies: ${item.technologies.join(', ')}.`,
-            answer: `${item.company}: ${item.role}. ${item.summary}`,
+            text: `${item.company}. ${item.title}. ${item.summary} ${item.highlights.join(' ')} Technologies: ${item.tags.join(', ')}.`,
+            answer: `${item.company}: ${item.title}. ${item.summary}`,
             company: item.company,
-            role: item.role,
+            role: item.title,
             highlights: item.highlights,
-            technologies: item.technologies,
+            technologies: item.tags,
             keywords: cleanKeywords([
                 'experience',
                 'internship',
                 'intern',
                 'worked at',
                 normalize(item.company),
-                ...tokenize(item.role),
+                ...tokenize(item.title),
                 ...tokenize(item.summary),
                 ...item.highlights.flatMap(tokenize),
-                ...item.technologies.flatMap(tokenize)
+                ...item.tags.flatMap(tokenize)
             ])
         })
     })
@@ -257,7 +256,7 @@ export function buildKnowledgeBase() {
     })
 
     siteProjects.forEach((project) => {
-        const bullets = project.bullets || []
+        const highlights = project.highlights || []
         const tags = project.tags || []
         const linkedTechProjects = dedupe(
             tags.flatMap((tag) => TECH_TO_PROJECTS[normalize(tag)] || [])
@@ -270,9 +269,9 @@ export function buildKnowledgeBase() {
             source: 'site-projects',
             priority: 8,
             title: `Project · ${project.title}`,
-            text: `${project.title}. ${project.summary} ${bullets.join(' ')} Tags: ${tags.join(', ')}.`,
+            text: `${project.title}. ${project.summary} ${highlights.join(' ')} Tags: ${tags.join(', ')}.`,
             answer: `${project.title}: ${project.summary}`,
-            bullets,
+            highlights,
             tags,
             href: project.href || null,
             reportUrl: project.reportUrl || null,
@@ -285,7 +284,7 @@ export function buildKnowledgeBase() {
                 'portfolio',
                 ...tokenize(project.title),
                 ...tokenize(project.summary),
-                ...bullets.flatMap(tokenize),
+                ...highlights.flatMap(tokenize),
                 ...tags.flatMap(tokenize)
             ])
         })

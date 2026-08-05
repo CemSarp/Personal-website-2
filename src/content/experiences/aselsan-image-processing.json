@@ -1,0 +1,17 @@
+{
+  "title": "Image Processing Intern",
+  "company": "ASELSAN",
+  "type": "Internship",
+  "startDate": "2025-06-01",
+  "endDate": "2025-07-01",
+  "location": "Ankara, Turkey",
+  "accentColor": "#4ade80",
+  "emoji": "🔬",
+  "summary": "Worked within the Image Processing Team of the Electro-Optical Systems department on an AI-based automation pipeline for object detection in infrared imagery.",
+  "highlights": [
+    "Evaluated and integrated open-source object detection models such as OWL-V2 and Florence-2 into an in-house IR-footage annotation GUI.",
+    "Benchmarked pre-trained vision models using custom datasets, measuring detection accuracy, class generalizability, and inference speed.",
+    "Implemented prototype-level integrations that enabled near real-time detection and reduced manual data-labeling work."
+  ],
+  "tags": ["Computer Vision", "Object Detection", "OWL-V2", "Florence-2", "IR Imagery", "Benchmarking"]
+}

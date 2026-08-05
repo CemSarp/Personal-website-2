@@ -1,0 +1,17 @@
+{
+  "title": "Network Systems Intern",
+  "company": "BNT Pro",
+  "type": "Internship",
+  "startDate": "2024-07-01",
+  "endDate": "2024-08-01",
+  "location": "Istanbul, Turkey",
+  "accentColor": "#818cf8",
+  "emoji": "🛡️",
+  "summary": "Assisted the Network and Security Team with day-to-day operations, troubleshooting, documentation, and cybersecurity-related observation.",
+  "highlights": [
+    "Supported basic system configuration, troubleshooting, and documentation.",
+    "Learned cybersecurity fundamentals through log monitoring, user access control, and simple vulnerability scans.",
+    "Observed system audits and security assessments to learn enterprise infrastructure best practices."
+  ],
+  "tags": ["Networking", "Cybersecurity", "System Configuration", "Troubleshooting", "Monitoring"]
+}

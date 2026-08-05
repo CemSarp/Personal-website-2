@@ -1,5 +1,6 @@
 import { getExactFactAnswer } from './exactFacts'
 import { retrieveRelevantContext } from './retrieval'
+import { buildExperienceAnswer, buildProjectAnswer } from './answerFormatters.js'
 
 function normalize(text) {
     return String(text || '')
@@ -11,25 +12,6 @@ function normalize(text) {
 
 function mentions(q, terms) {
     return terms.some((term) => q.includes(term))
-}
-
-function buildProjectAnswer(projects) {
-    return projects
-        .map((project) => {
-            const tech = project.tags?.length ? ` Technologies/topics: ${project.tags.join(', ')}.` : ''
-            const highlights = project.bullets?.length ? ` Key highlights: ${project.bullets.slice(0, 3).join(' ')}` : ''
-            return `${project.answer}${tech}${highlights}`
-        })
-        .join('\n\n')
-}
-
-function buildExperienceAnswer(experiences) {
-    return experiences
-        .map((item) => {
-            const highlights = item.highlights?.length ? ` Highlights: ${item.highlights.slice(0, 2).join(' ')}` : ''
-            return `${item.answer}${highlights}`
-        })
-        .join('\n\n')
 }
 
 function buildLowConfidenceAnswer() {

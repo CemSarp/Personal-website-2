@@ -1,0 +1,21 @@
+{
+  "title": "Mobile Messaging App",
+  "date": "2025-06-01",
+  "category": "Full Stack",
+  "accentColor": "#4ade80",
+  "emoji": "💬",
+  "summary": "Full-stack messaging app with a responsive iOS-focused UI and a scalable backend. Includes auth, E2E-like privacy, and live chat updates.",
+  "highlights": [
+    "Built the UI using React Native for a responsive and intuitive iOS experience.",
+    "MongoDB data layer tuned for fast reads and writes.",
+    "JWT-based auth and end-to-end encrypted messaging to ensure privacy and security.",
+    "Real-time chat via WebSockets with instant updates."
+  ],
+  "tags": ["React Native", "MongoDB", "JWT", "WebSockets", "Java"],
+  "links": [
+    {
+      "label": "Open Repository",
+      "url": "https://github.com/CemSarp/Mobile-message-app"
+    }
+  ]
+}

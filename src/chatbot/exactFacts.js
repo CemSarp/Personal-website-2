@@ -1,9 +1,11 @@
 import education from './education.json'
-import experience from './experience.json'
 import skills from './skills.json'
 import coursework from './coursework.json'
+import { experiences } from '../content/index.js'
 
-const internshipCompanies = experience.map((item) => item.company)
+const internshipCompanies = experiences
+    .filter((item) => item.type === 'Internship')
+    .map((item) => item.company)
 
 const languageMap = Object.fromEntries(
     skills.languages.map((lang) => [lang.name.toLowerCase(), lang])
