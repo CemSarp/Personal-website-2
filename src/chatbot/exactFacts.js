@@ -1,130 +1,73 @@
-import education from './education.json'
+import { education, profile } from '../content/profile.js'
 import skills from './skills.json'
 import coursework from './coursework.json'
-import { experiences } from '../content/index.js'
+import faq from './faq.json'
+import { experiences, featuredProjects } from '../content/index.js'
+import { normalize } from './retrieval'
 
-const internshipCompanies = experiences
-    .filter((item) => item.type === 'Internship')
-    .map((item) => item.company)
+const { masters, undergraduate } = education
+const mastersFocus = /\b(msc|master|masters|edinburgh|postgraduate|graduate degree)\b/
+const undergraduateFocus = /\b(bachelor|bachelors|bsc|undergrad|undergraduate|sabanci|computer science and engineering)\b/
+const aboutCem = /\b(cem|he|his|him|sarp|takim)\b/
 
-const languageMap = Object.fromEntries(
-    skills.languages.map((lang) => [lang.name.toLowerCase(), lang])
-)
-
-export const EXACT_FACTS = {
-    name: education.name,
-    headline: education.headline,
-    university: education.university,
-    location: education.location,
-    major: education.major,
-    minor: education.minor,
-    year: education.year,
-    gpa: education.gpa,
-    scholarship: education.scholarship,
-    englishLevel: languageMap.english?.level || 'C1',
-    ielts: '8',
-    germanLevel: languageMap.german?.level || 'A2',
-    turkishLevel: languageMap.turkish?.level || 'Native',
-    internshipCompanies,
-    coursework,
+const answers = {
+    masters: `Cem is studying for an ${masters.degree} at the ${masters.university}. He started in ${masters.started} and expects to finish in ${masters.expected}.`,
+    undergraduate: `He completed a ${undergraduate.degree} at ${undergraduate.university} in ${undergraduate.completed}, with a minor in ${undergraduate.minor}.`,
+    languages: `Cem speaks ${skills.languages.map(({ name, level }) => `${name} (${level})`).join(', ')}. His IELTS score is 8.`,
 }
 
-function normalize(text) {
-    return String(text || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9çğıöşü\s/.-]/gi, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
+function fact(answer, source, link) {
+    return { answer, confidence: 1, sources: [source], links: link ? [{ label: source, url: link }] : [] }
 }
 
 export function getExactFactAnswer(question) {
     const q = normalize(question)
+    const personal = aboutCem.test(q)
+    const knownQuestion = faq.find(({ question }) => normalize(question) === q)
+    if (knownQuestion) return fact(knownQuestion.answer, 'FAQ')
 
-    if (/\b(gpa|grade point average)\b/.test(q)) {
-        return {
-            answer: `His cumulative GPA is ${EXACT_FACTS.gpa}.`,
-            confidence: 1,
-            sources: ['Exact Fact · GPA'],
-        }
+    if (/^(cv|resume|linkedin|github|contact)$/.test(q) ||
+        /\b(contact|reach|message) (him|cem)\b/.test(q) ||
+        (personal && /\b(cv|resume|linkedin|github|contact|get in touch)\b/.test(q))) {
+        if (/\b(cv|resume)\b/.test(q)) return fact(`Download his public CV at https://cemsarptakim.com${profile.cv}.`, 'CV', profile.cv)
+        if (/\blinkedin\b/.test(q)) return fact(`Cem’s LinkedIn profile is ${profile.linkedin}.`, 'LinkedIn', profile.linkedin)
+        if (/\bgithub\b/.test(q)) return fact(`Cem’s GitHub profile is ${profile.github}.`, 'GitHub', profile.github)
+        return fact('Use the portfolio contact form at https://cemsarptakim.com/contact.', 'Contact form', '/contact')
     }
 
-    if (/\b(ielts)\b/.test(q)) {
-        return {
-            answer: `His IELTS score is ${EXACT_FACTS.ielts}.`,
-            confidence: 1,
-            sources: ['Exact Fact · IELTS'],
+    if (personal || /^(gpa|undergraduate gpa|ielts|ielts score|english|german|turkish|languages|minor|scholarship|education|degree|msc|masters|bsc|university of edinburgh|sabanci university|internships|projects|coursework)$/.test(q)) {
+        if (/\b(gpa|grade point average)\b/.test(q)) {
+            return fact(`His undergraduate GPA was ${undergraduate.gpa}.`, 'Education · GPA')
         }
-    }
-
-    if (/\b(english level|english|language proficiency)\b/.test(q) && !/\bgerman\b/.test(q) && !/\bturkish\b/.test(q)) {
-        return {
-            answer: `His English level is ${EXACT_FACTS.englishLevel}, and his IELTS score is ${EXACT_FACTS.ielts}.`,
-            confidence: 1,
-            sources: ['Exact Fact · English'],
+        if (/\b(english|german|turkish|ielts|languages|language proficiency)\b/.test(q) && !/\b(programming|coding)\b/.test(q)) {
+            return fact(answers.languages, 'Languages')
         }
-    }
-
-    if (/\bgerman\b/.test(q)) {
-        return {
-            answer: `His German level is ${EXACT_FACTS.germanLevel}.`,
-            confidence: 1,
-            sources: ['Exact Fact · German'],
+        if (/\bminor\b/.test(q)) return fact(`His undergraduate minor was ${undergraduate.minor}.`, 'Education · Sabancı University')
+        if (/\bscholarship\b/.test(q)) {
+            return fact(`At ${undergraduate.university}, he received a ${undergraduate.scholarship}.`, 'Education · Sabancı University')
         }
-    }
-
-    if (/\bturkish\b/.test(q)) {
-        return {
-            answer: `Turkish is his native language.`,
-            confidence: 1,
-            sources: ['Exact Fact · Turkish'],
+        if (/\b(coursework|courses|classes)\b/.test(q)) {
+            return fact(`Relevant coursework includes ${coursework.join(', ')}.`, 'Coursework')
         }
-    }
-
-    if (/\b(major|what does he study|what is he studying|field of study|department)\b/.test(q)) {
-        return {
-            answer: `He is a ${EXACT_FACTS.major} student at ${EXACT_FACTS.university}.`,
-            confidence: 1,
-            sources: ['Exact Fact · Major'],
+        if (/^(internships|where did (he|cem) (intern|work)|where has (he|cem) worked)$/.test(q) ||
+            /\b(his (internships|experience)|internship companies|companies did (he|cem) intern)\b/.test(q)) {
+            return fact(`He interned at ${experiences.map(({ company }) => company).join(', ')}.`, 'Experience')
         }
-    }
-
-    if (/\b(minor)\b/.test(q)) {
-        return {
-            answer: `His minor is ${EXACT_FACTS.minor}.`,
-            confidence: 1,
-            sources: ['Exact Fact · Minor'],
+        if (/^(projects|what has (he|cem) built|what projects has (he|cem) built)$/.test(q) ||
+            /\b(his (featured|recent|top) projects|show me his projects|list his projects)\b/.test(q)) {
+            return fact(`Featured projects include ${featuredProjects.map(({ title }) => title).join(', ')}. The full list is at https://cemsarptakim.com/projects.`, 'Projects')
         }
-    }
-
-    if (/\b(university|school|college)\b/.test(q) && !/\bhigh school\b/.test(q)) {
-        return {
-            answer: `He studies at ${EXACT_FACTS.university}.`,
-            confidence: 1,
-            sources: ['Exact Fact · University'],
+        if (mastersFocus.test(q) && undergraduateFocus.test(q)) {
+            return fact(`${answers.masters} ${answers.undergraduate}`, 'Education')
         }
-    }
-
-    if (/\b(year|senior|4th year|fourth year)\b/.test(q)) {
-        return {
-            answer: `He is currently a ${EXACT_FACTS.year}.`,
-            confidence: 1,
-            sources: ['Exact Fact · Year'],
+        if (undergraduateFocus.test(q) || /\b(where did (he|cem) (study|graduate)|when did (he|cem) graduate)\b/.test(q)) {
+            return fact(answers.undergraduate, 'Education · Sabancı University')
         }
-    }
-
-    if (/\b(where did he intern|internships|internship companies|companies did he intern)\b/.test(q)) {
-        return {
-            answer: `He has internship experience at ${EXACT_FACTS.internshipCompanies.join(', ')}.`,
-            confidence: 1,
-            sources: ['Exact Fact · Internship Companies'],
+        if (mastersFocus.test(q) || /\b(major|study|studies|studying|will (he|cem) graduate)\b/.test(q)) {
+            return fact(answers.masters, 'Education · University of Edinburgh')
         }
-    }
-
-    if (/\b(coursework|courses|classes)\b/.test(q)) {
-        return {
-            answer: `Relevant coursework includes ${EXACT_FACTS.coursework.join(', ')}.`,
-            confidence: 1,
-            sources: ['Exact Fact · Coursework'],
+        if (/\b(education|degree|university|college|who is cem)\b/.test(q)) {
+            return fact(`${answers.masters} ${answers.undergraduate}`, 'Education')
         }
     }
 

@@ -4,14 +4,18 @@
   "type": "Internship",
   "startDate": "2025-04-01",
   "endDate": "2025-05-01",
-  "location": "Izmir, Turkey",
-  "accentColor": "#22d3ee",
-  "emoji": "💼",
-  "summary": "Contributed to ERP implementation and customization processes within the caniasERP consultancy department.",
+  "location": "İzmir, Türkiye",
+  "summary": "Developed a vehicle management module on the caniasERP TROIA platform and supported client requirements gathering.",
   "highlights": [
-    "Received training on the PRJ, SYS, and DEV modules and the proprietary TROIA development language.",
-    "Supported a company vehicle-management application by creating database tables, classes, dialogs, transactions, backend logic, and frontend GUI elements.",
-    "Learned practical ERP consulting, system configuration, and client-oriented customization."
+    "Built the relational data model, validation, business logic and transaction workflows.",
+    "Joined client site visits with a senior consultant to capture ERP integration needs and bespoke feature requests."
   ],
-  "tags": ["ERP", "caniasERP", "TROIA", "Database", "GUI", "Consultancy"]
+  "tags": [
+    "ERP",
+    "caniasERP",
+    "TROIA",
+    "Database",
+    "GUI",
+    "Consultancy"
+  ]
 }

@@ -1,4 +1,5 @@
-import education from './education.json'
+import { education, profile } from '../content/profile.js'
+import { formatMonthRange } from '../content/utils.js'
 import skills from './skills.json'
 import coursework from './coursework.json'
 import extracurriculars from './extracurriculars.json'
@@ -98,6 +99,8 @@ export const TECH_TO_PROJECTS = buildTechToProjectLinks(siteProjects)
 export function buildKnowledgeBase() {
     const entries = []
 
+    const { masters, undergraduate } = education
+    const educationSummary = `${profile.name} is studying for an ${masters.degree} at the ${masters.university}, expected ${masters.expected}. He completed a ${undergraduate.degree} at ${undergraduate.university} in ${undergraduate.completed}, with a minor in ${undergraduate.minor}.`
     entries.push({
         id: 'education-core',
         type: 'education',
@@ -105,33 +108,12 @@ export function buildKnowledgeBase() {
         source: 'cv',
         priority: 10,
         title: 'Education',
-        text: `${education.name} is a ${education.year} ${education.major} student at ${education.university} with a ${education.minor} minor. GPA: ${education.gpa}.`,
-        answer: `${education.name} is a ${education.year} ${education.major} student at ${education.university} with a ${education.minor} minor. His cumulative GPA is ${education.gpa}.`,
+        text: educationSummary,
+        answer: educationSummary,
         keywords: cleanKeywords([
-            'major',
-            'minor',
-            'university',
-            'student',
-            'study',
-            'studies',
-            'gpa',
-            'computer science and engineering',
-            'business analytics',
-            'sabancı',
-            'sabanci'
-        ])
-    })
-
-    entries.push({
-        id: 'education-headline',
-        type: 'education',
-        topic: 'intro',
-        source: 'cv',
-        priority: 9,
-        title: 'Headline',
-        text: education.headline,
-        answer: education.headline,
-        keywords: cleanKeywords(['headline', 'intro', 'summary', 'about', 'who is cem'])
+            'education', 'degree', 'student', 'study', 'university', 'who is cem',
+            masters.degree, masters.university, undergraduate.degree, undergraduate.university, undergraduate.minor,
+        ]),
     })
 
     entries.push({
@@ -217,6 +199,8 @@ export function buildKnowledgeBase() {
             text: `${item.company}. ${item.title}. ${item.summary} ${item.highlights.join(' ')} Technologies: ${item.tags.join(', ')}.`,
             answer: `${item.company}: ${item.title}. ${item.summary}`,
             company: item.company,
+            period: formatMonthRange(item.startDate, item.endDate),
+            names: [item.company, item.company.split(' (')[0]],
             role: item.title,
             highlights: item.highlights,
             technologies: item.tags,
@@ -269,13 +253,13 @@ export function buildKnowledgeBase() {
             source: 'site-projects',
             priority: 8,
             title: `Project · ${project.title}`,
-            text: `${project.title}. ${project.summary} ${highlights.join(' ')} Tags: ${tags.join(', ')}.`,
+            text: `${project.title}. ${project.category}. ${project.summary} ${highlights.join(' ')} Tags: ${tags.join(', ')}.`,
             answer: `${project.title}: ${project.summary}`,
             highlights,
             tags,
-            href: project.href || null,
-            reportUrl: project.reportUrl || null,
+            links: project.links,
             linkedTechProjects,
+            names: [project.title],
             keywords: cleanKeywords([
                 'project',
                 'projects',

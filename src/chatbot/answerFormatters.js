@@ -2,8 +2,8 @@ export function buildProjectAnswer(projects) {
   return projects
     .map((project) => {
       const tech = project.tags?.length ? ` Technologies/topics: ${project.tags.join(', ')}.` : ''
-      const highlights = project.highlights?.length ? ` Key highlights: ${project.highlights.slice(0, 3).join(' ')}` : ''
-      return `${project.answer}${tech}${highlights}`
+      const highlights = project.highlights?.length ? `\n\n• ${project.highlights.join('\n• ')}` : ''
+      return `${project.answer}${highlights}${tech && `\n\n${tech.trim()}`}`
     })
     .join('\n\n')
 }
@@ -11,7 +11,7 @@ export function buildProjectAnswer(projects) {
 export function buildExperienceAnswer(experiences) {
   return experiences
     .map((experience) => {
-      const highlights = experience.highlights?.length ? ` Highlights: ${experience.highlights.slice(0, 2).join(' ')}` : ''
+      const highlights = experience.highlights?.length ? `\n\n• ${experience.highlights.join('\n• ')}` : ''
       return `${experience.answer}${highlights}`
     })
     .join('\n\n')

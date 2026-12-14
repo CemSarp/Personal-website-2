@@ -1,269 +1,212 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, MessageCircle, Send, Sparkles, User, X } from 'lucide-react'
-import { buildAnswer } from './answerBuilder'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, MessageCircle, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { buildAnswer } from './answerBuilder.js'
 
-const SUGGESTED_QUESTIONS = [
-  "What is Cem's major?",
+const suggestions = [
+  'What is Cem studying?',
+  'Tell me about the SemEval project.',
   'Where did he intern?',
-  'What projects has he worked on?',
-  'How can I contact him?',
 ]
 
-function SourceList({ sources }) {
-  if (!sources?.length) return null
+const preferenceKey = 'portfolio-local-ai'
 
-  return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      {sources.map((source) => (
-        <span
-          key={source}
-          className="badge border"
-          style={{
-            backgroundColor: 'var(--card-bg)',
-            borderColor: 'var(--card-border)',
-            color: 'var(--text-muted)',
-          }}
-        >
-          {source}
-        </span>
-      ))}
-    </div>
-  )
+function shouldPreload() {
+  if (!navigator.gpu || navigator.connection?.saveData) return false
+  try {
+    return localStorage.getItem(preferenceKey) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+function rememberPreference(enabled) {
+  try {
+    localStorage.setItem(preferenceKey, enabled ? 'on' : 'off')
+  } catch {
+    // The current session still works when browser storage is unavailable.
+  }
 }
 
 export default function ChatWidget() {
-  const [isOpen, setIsOpen] = useState(false)
+  const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
-  const [isTyping, setIsTyping] = useState(false)
-  const [messages, setMessages] = useState([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content:
-        "Hi, I'm Cem’s portfolio assistant. I answer from local CV and portfolio knowledge. Ask me about his education, internships, projects, skills, languages or contact.",
-      sources: [],
-    },
-  ])
-
-  const scrollRef = useRef(null)
-  const inputRef = useRef(null)
+  const [exchanges, setExchanges] = useState([])
+  const [waiting, setWaiting] = useState(false)
+  const [enabled, setEnabled] = useState(shouldPreload)
+  const [modelState, setModelState] = useState(enabled ? 'scheduled' : 'off')
+  const [progress, setProgress] = useState(0)
+  const model = useRef(null)
+  const responding = useRef(false)
+  const launcher = useRef(null)
+  const heading = useRef(null)
+  const history = useRef(null)
 
   useEffect(() => {
-    if (!scrollRef.current) return
-    scrollRef.current.scrollTop = scrollRef.current.scrollHeight
-  }, [messages, isTyping])
+    if (open) heading.current?.focus({ preventScroll: true })
+  }, [open])
 
   useEffect(() => {
-    if (isOpen && inputRef.current) inputRef.current.focus()
-  }, [isOpen])
+    if (history.current) history.current.scrollTop = history.current.scrollHeight
+  }, [exchanges, open])
 
-  const canSend = useMemo(() => input.trim().length > 0, [input])
+  useEffect(() => {
+    if (!enabled) return
 
-  function addUserMessage(content) {
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        role: 'user',
-        content,
-      },
-    ])
+    const controller = new AbortController()
+    const { signal } = controller
+    let cancelIdle = () => {}
+
+    async function prepare() {
+      setModelState('loading')
+      setProgress(0)
+      try {
+        const { loadLocalModel } = await import('./localModel.js')
+        if (signal.aborted) return
+        const loaded = await loadLocalModel(setProgress, signal)
+        if (signal.aborted) {
+          loaded.dispose()
+          return
+        }
+        model.current = loaded
+        setModelState('ready')
+      } catch {
+        if (!signal.aborted) {
+          setModelState('failed')
+          setEnabled(false)
+        }
+      }
+    }
+
+    function schedule() {
+      if (window.requestIdleCallback) {
+        const idle = window.requestIdleCallback(prepare, { timeout: 1500 })
+        cancelIdle = () => window.cancelIdleCallback(idle)
+      } else {
+        const timer = window.setTimeout(prepare, 500)
+        cancelIdle = () => window.clearTimeout(timer)
+      }
+    }
+
+    if (document.readyState === 'complete') schedule()
+    else window.addEventListener('load', schedule, { once: true })
+
+    return () => {
+      window.removeEventListener('load', schedule)
+      cancelIdle()
+      controller.abort()
+      model.current?.dispose()
+      model.current = null
+    }
+  }, [enabled])
+
+  function close() {
+    setOpen(false)
+    launcher.current?.focus({ preventScroll: true })
   }
 
-  function addAssistantMessage(content, sources = []) {
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        role: 'assistant',
-        content,
-        sources,
-      },
-    ])
+  function toggleModel() {
+    setModelState(enabled ? 'off' : 'scheduled')
+    rememberPreference(!enabled)
+    setEnabled(!enabled)
   }
 
-  function ask(rawQuestion) {
+  async function ask(rawQuestion, suggested = false) {
     const question = rawQuestion.trim()
-    if (!question) return
+    if (!question || responding.current) return
 
-    addUserMessage(question)
     setInput('')
-    setIsTyping(true)
+    const activeModel = model.current
+    let result = buildAnswer(question, exchanges.at(-1)?.topic)
 
-    window.setTimeout(() => {
-      const result = buildAnswer(question)
-      addAssistantMessage(result.answer, result.sources)
-      setIsTyping(false)
-    }, 250)
+    if (activeModel && result.candidates && !suggested) {
+      responding.current = true
+      setWaiting(true)
+      try {
+        result = (await activeModel.answer(question, result)) ?? result
+      } catch (error) {
+        if (error.name !== 'AbortError' && model.current === activeModel) {
+          setModelState('failed')
+          setEnabled(false)
+        }
+      } finally {
+        responding.current = false
+        setWaiting(false)
+      }
+    }
+    const { answer, links, topic } = result
+    setExchanges((previous) => [...previous, { question, answer, links, topic }])
   }
 
-  function onSubmit(e) {
-    e.preventDefault()
-    ask(input)
-  }
+  const status = {
+    scheduled: 'AI queued',
+    loading: `Loading AI · ${Math.round(progress * 100)}%`,
+    ready: 'Local AI ready',
+    failed: 'Local AI unavailable',
+    off: 'Local AI off',
+  }[modelState]
 
   return (
-    <>
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          aria-label="Open chatbot"
-          className="fixed bottom-6 right-6 z-[70] inline-flex items-center gap-2 rounded-full px-4 py-3 shadow-soft border transition-transform hover:scale-[1.03]"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--card-bg), #02013dff 50%)',
-            borderColor: 'var(--card-border)',
-            color: 'var(--text)',
-          }}
-        >
-          <MessageCircle className="h-5 w-5" />
-          <span className="font-semibold">Ask me</span>
-        </button>
-      )}
-
-      {isOpen && (
-        <div
-          className="fixed bottom-6 right-6 z-[70] w-[min(92vw,430px)] overflow-hidden rounded-3xl border shadow-soft"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--card-bg), #262629ff 95%)',
-            borderColor: 'var(--card-border)',
-          }}
-        >
-          <div
-            className="flex items-center justify-between px-4 py-3 border-b"
-            style={{ borderColor: 'var(--card-border)' }}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-10 w-10 items-center justify-center rounded-2xl"
-                style={{
-                  background:
-                    'linear-gradient(135deg, rgba(var(--acc1),0.18), rgba(var(--acc2),0.18))',
-                }}
-              >
-                <Bot className="h-5 w-5" style={{ color: 'var(--accent)' }} />
-              </div>
-              <div>
-                <div className="font-semibold" style={{ color: 'var(--heading)' }}>
-                  Chatbot
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Local accuracy-first assistant
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              aria-label="Close chatbot"
-              className="rounded-xl p-2 transition-colors hover:bg-black/5"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              <X className="h-5 w-5" />
+    <div className="portfolio-qa" onKeyDown={(event) => {
+      if (event.key === 'Escape' && open) close()
+    }}>
+      <button ref={launcher} className="button button-primary qa-launcher" type="button"
+        aria-expanded={open} aria-controls={open ? 'portfolio-qa-panel' : undefined} onClick={() => open ? close() : setOpen(true)}>
+        {open ? <X size={19} aria-hidden="true" /> : <MessageCircle size={19} aria-hidden="true" />}
+        Portfolio Q&amp;A
+      </button>
+      {open && (
+        <section className="qa-panel" id="portfolio-qa-panel" role="dialog" aria-labelledby="portfolio-qa-title">
+          <header className="qa-heading">
+            <h2 ref={heading} id="portfolio-qa-title" tabIndex={-1}>Portfolio Q&amp;A</h2>
+            <button className="button button-quiet" type="button" aria-label="Close Q&A" onClick={close}>
+              <X size={17} aria-hidden="true" />
             </button>
-          </div>
-
-          <div
-            ref={scrollRef}
-            className="max-h-[460px] min-h-[360px] overflow-y-auto px-4 py-4 space-y-4"
-          >
-            {messages.map((message) => {
-              const isUser = message.role === 'user'
-
-              return (
-                <div key={message.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] ${isUser ? 'items-end' : 'items-start'} flex flex-col`}>
-                    <div className="mb-1 flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {isUser ? <User className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-                      <span>{isUser ? 'You' : 'Assistant'}</span>
-                    </div>
-
-                    <div
-                      className="rounded-2xl px-4 py-3 text-sm leading-6 whitespace-pre-wrap border"
-                      style={{
-                        backgroundColor: isUser
-                          ? 'color-mix(in oklab, var(--accent), transparent 88%)'
-                          : 'var(--card-bg)',
-                        borderColor: 'var(--card-border)',
-                        color: 'var(--text)',
-                      }}
-                    >
-                      {message.content}
-                    </div>
-
-                    {!isUser && <SourceList sources={message.sources} />}
-                  </div>
-                </div>
-              )
-            })}
-
-            {isTyping && (
-              <div className="flex justify-start">
-                <div className="max-w-[85%]">
-                  <div className="mb-1 flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Assistant</span>
-                  </div>
-                  <div
-                    className="rounded-2xl px-4 py-3 text-sm border"
-                    style={{
-                      backgroundColor: 'var(--card-bg)',
-                      borderColor: 'var(--card-border)',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    Thinking…
-                  </div>
-                </div>
+          </header>
+          <div className="qa-content">
+            {exchanges.length === 0 && (
+              <div className="qa-suggestions">
+                {suggestions.map((question) => (
+                  <button className="button button-quiet" type="button" key={question} disabled={waiting} onClick={() => ask(question, true)}>{question}</button>
+                ))}
               </div>
             )}
-          </div>
-
-          <div className="border-t px-4 py-3" style={{ borderColor: 'var(--card-border)' }}>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {SUGGESTED_QUESTIONS.map((question) => (
-                <button
-                  key={question}
-                  type="button"
-                  onClick={() => ask(question)}
-                  className="badge border transition-colors hover:opacity-90"
-                  style={{
-                    backgroundColor: 'var(--card-bg)',
-                    borderColor: 'var(--card-border)',
-                    color: 'var(--text)',
-                  }}
-                >
-                  {question}
-                </button>
+            <div role="log" aria-label="Portfolio answers" className="qa-results" ref={history}>
+              {exchanges.map(({ question, answer, links }, index) => (
+                <div className="qa-exchange" key={index}>
+                  <p><strong>{question}</strong></p>
+                  <p>{answer}</p>
+                  {links?.length > 0 && (
+                    <div className="qa-sources">
+                      {links.map(({ label, url }) => url.startsWith('/') && !url.endsWith('.pdf')
+                        ? <Link className="text-link" key={url} to={url} onClick={close}>{label}</Link>
+                        : <a className="text-link" key={url} href={url}>{label}</a>)}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
-
-            <form onSubmit={onSubmit} className="flex items-center gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask something about Cem..."
-                className="input w-full"
-              />
-              <button
-                type="submit"
-                disabled={!canSend || isTyping}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border transition disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--card-bg)',
-                  borderColor: 'var(--card-border)',
-                  color: 'var(--accent)',
-                }}
-              >
-                <Send className="h-4 w-4" />
-              </button>
+            {waiting && <p className="qa-status" role="status">Finding a matching portfolio record…</p>}
+            <form className="qa-form" onSubmit={(event) => { event.preventDefault(); ask(input) }}>
+              <label htmlFor="portfolio-question">Your question</label>
+              <div>
+                <input id="portfolio-question" value={input} onChange={(event) => setInput(event.target.value)} maxLength={300} required />
+                <button className="button button-primary" type="submit" disabled={waiting || !input.trim()}>
+                  Ask <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
             </form>
+            {navigator.gpu && (
+              <footer className="qa-mode">
+                <span title="Runs on this device. The first model download is about 278 MB.">{status}</span>
+                <button type="button" onClick={toggleModel}>
+                  {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
+                </button>
+              </footer>
+            )}
           </div>
-        </div>
+        </section>
       )}
-    </>
+    </div>
   )
 }

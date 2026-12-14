@@ -1,0 +1,26 @@
+{
+  "title": "ZoomTime",
+  "date": "2026-10-21",
+  "category": "macOS application",
+  "summary": "A private video-call app for small groups, with a floating window that can stay visible over full-screen playback.",
+  "highlights": [
+    "Built support for two to five participants over Tailscale, with local per-person volume controls.",
+    "Added signed in-app updates and a transition to incremental downloads in the prerelease."
+  ],
+  "tags": [
+    "TypeScript",
+    "Electron",
+    "WebRTC",
+    "Tailscale"
+  ],
+  "links": [
+    {
+      "label": "Source",
+      "url": "https://github.com/CemSarp/ZoomTime"
+    },
+    {
+      "label": "Releases",
+      "url": "https://github.com/CemSarp/ZoomTime/releases"
+    }
+  ]
+}

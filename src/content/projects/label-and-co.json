@@ -1,0 +1,26 @@
+{
+  "title": "Label & Co.",
+  "date": "2026-06-23",
+  "category": "Graduation project",
+  "summary": "A supply-chain teaching simulation with solo campaigns, synchronized four-player teams and classroom tournaments.",
+  "highlights": [
+    "Built the round engine across sales, purchasing, production and logistics. The current game offers 8-, 12- and 20-round campaigns, with 12 as the default.",
+    "Used Firestore for synchronized lobbies and session persistence with safeguards against stale or duplicate writes. Tournaments use the same demand and events across teams for comparison."
+  ],
+  "tags": [
+    "React",
+    "Tailwind CSS",
+    "Cloud Firestore",
+    "Vercel"
+  ],
+  "links": [
+    {
+      "label": "Source",
+      "url": "https://github.com/CemSarp/Label-Co"
+    },
+    {
+      "label": "Live simulation",
+      "url": "https://label-and-co-sim.vercel.app"
+    }
+  ]
+}

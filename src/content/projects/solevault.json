@@ -1,0 +1,22 @@
+{
+  "title": "SoleVault",
+  "date": "2026-06-11",
+  "category": "Full-stack engineering",
+  "summary": "A team-built sneaker marketplace with user profiles, a product catalogue and reviews.",
+  "highlights": [
+    "Built workflows across a React frontend, Django REST API and PostgreSQL database.",
+    "Implemented JWT authentication with short-lived access tokens, refresh rotation and logout blacklisting."
+  ],
+  "tags": [
+    "React",
+    "Django REST Framework",
+    "PostgreSQL",
+    "JWT"
+  ],
+  "links": [
+    {
+      "label": "Source",
+      "url": "https://github.com/CemSarp/SoleVault-E-Commerce"
+    }
+  ]
+}

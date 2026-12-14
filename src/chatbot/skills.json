@@ -1,20 +1,33 @@
 {
     "programmingAndData": [
         "Python",
-        "C++",
         "Java",
-        "MySQL"
+        "C++",
+        "JavaScript",
+        "TypeScript",
+        "SQL",
+        "R"
     ],
     "dataScienceAndML": [
-        "Exploratory Data Analysis (EDA)",
-        "Classification and regression fundamentals",
-        "Model evaluation and validation"
+        "PyTorch",
+        "scikit-learn",
+        "NumPy",
+        "pandas",
+        "LoRA",
+        "ranger",
+        "caret",
+        "Model evaluation"
     ],
     "systemsAndDevelopment": [
-        "Linux",
-        "Git",
+        "React",
+        "React Native",
+        "Django REST Framework",
+        "Spring Boot",
+        "PostgreSQL",
         "MongoDB",
-        "MySQL"
+        "Cloud Firestore",
+        "Git",
+        "Linux"
     ],
     "languages": [
         {
@@ -37,5 +50,5 @@
         "Communication",
         "Research"
     ],
-    "source": "cv+about"
+    "source": "cv"
 }
