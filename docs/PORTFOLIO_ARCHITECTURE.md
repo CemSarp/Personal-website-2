@@ -47,6 +47,10 @@ Edit the JSON in GitHub on a branch, check the preview, and merge to publish. Ke
 - Organization marks are stored in `public/logos/` and identify the institution listed beside each entry. Sources are the [University of Edinburgh site](https://www.ed.ac.uk/), [Sabancı brand guidelines](https://www.sabanciuniv.edu/en/institutional-brand-guidelines), [ASELSAN’s current mark](https://commons.wikimedia.org/wiki/File:ASELSAN_yeni_logo.svg), [IAS’s Canias materials](https://canias.com/wp-content/uploads/2024/08/CANIAS-ERP-Yazilim-Lisans-Kullanim-Kosullari-ve-Sartlari.pdf), and [BNT PRO’s site](https://www.bntpro.com/).
 - Put public reports in `public/reports/`. Keep third-party project pages as links rather than embedding them.
 
+## Search indexing
+
+`src/content/sitePages.js` holds the public titles, descriptions and production origin. Vite emits route-specific HTML shells and `sitemap.xml` from it. Vercel serves those shells on the five public routes. The public `robots.txt` references the sitemap and keeps the tool API outside crawling. Keep previews protected. After cutover, verify that the production HTML and sitemap are publicly reachable before submitting the sitemap in Google Search Console.
+
 ## Build and release checklist
 
 1. Run `npm ci`, `npm test`, and `npm run build`. The build validates content before Vite emits `dist/`.

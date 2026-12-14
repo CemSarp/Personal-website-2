@@ -53,3 +53,16 @@ test('allows local model assets only in the dedicated worker', () => {
   assert.match(workerPolicy, /https:\/\/huggingface\.co/)
   assert.equal(config.functions['api/portfolio-tools.js'].includeFiles, 'src/content/**/*.json')
 })
+
+test('public routing and crawler discovery use the same published URLs', async () => {
+  const { siteOrigin, sitePages } = await import('../src/content/sitePages.js')
+  assert.deepEqual(Object.keys(sitePages).sort(), ['/', ...rewrites].sort())
+  for (const { source, destination } of config.rewrites) {
+    assert.equal(destination, `/_pages${source}.html`)
+  }
+  assert.equal(new Set(Object.values(sitePages).map(({ description }) => description)).size, 5)
+  const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8')
+  assert.match(robots, /Sitemap: https:\/\/cemsarptakim\.com\/sitemap\.xml/)
+  assert.equal(robots.includes(`Sitemap: ${siteOrigin}/sitemap.xml`), true)
+  assert.doesNotMatch(robots, /^Disallow:\s*\/(?:assets\/?\s*$|\s*$)/m)
+})

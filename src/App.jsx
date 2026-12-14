@@ -12,8 +12,7 @@ import Projects from './pages/Projects.jsx'
 import Contact from './pages/Contact.jsx'
 import Experience from './pages/Experience.jsx'
 import { profile } from './content/profile.js'
-
-const titles = { '/about': 'About', '/projects': 'Projects', '/experience': 'Experience', '/contact': 'Contact' }
+import { siteOrigin, sitePages } from './content/sitePages.js'
 
 function NotFound() {
   return (
@@ -28,12 +27,18 @@ function NotFound() {
 export default function App() {
   const { pathname, hash } = useLocation()
   const navigation = useNavigationType()
-  const page = pathname.replace(/\/$/, '')
-  const title = page ? titles[page] ?? 'Page not found' : null
+  const page = pathname.replace(/\/$/, '') || '/'
+  const metadata = sitePages[page]
 
   useEffect(() => {
-    document.title = title ? `${title} · ${profile.name}` : `${profile.name} · Portfolio`
-  }, [title])
+    document.title = metadata?.title ?? `Page not found · ${profile.name}`
+    if (!metadata) return
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', siteOrigin + page)
+    document.querySelector('meta[name="description"]')?.setAttribute('content', metadata.description)
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', metadata.title)
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', metadata.description)
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', siteOrigin + page)
+  }, [metadata, page])
 
   useEffect(() => {
     if (!hash) {

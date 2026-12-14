@@ -30,9 +30,9 @@
     { "source": "/Cem-Sarp-Takim.pdf", "destination": "/Cem-Sarp-Takim-CV.pdf", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/about", "destination": "/" },
-    { "source": "/projects", "destination": "/" },
-    { "source": "/experience", "destination": "/" },
-    { "source": "/contact", "destination": "/" }
+    { "source": "/about", "destination": "/_pages/about.html" },
+    { "source": "/projects", "destination": "/_pages/projects.html" },
+    { "source": "/experience", "destination": "/_pages/experience.html" },
+    { "source": "/contact", "destination": "/_pages/contact.html" }
   ]
 }
