@@ -253,7 +253,7 @@ export function buildKnowledgeBase() {
             source: 'site-projects',
             priority: 8,
             title: `Project · ${project.title}`,
-            text: `${project.title}. ${project.summary} ${highlights.join(' ')} Tags: ${tags.join(', ')}.`,
+            text: `${project.title}. ${project.category}. ${project.summary} ${highlights.join(' ')} Tags: ${tags.join(', ')}.`,
             answer: `${project.title}: ${project.summary}`,
             highlights,
             tags,

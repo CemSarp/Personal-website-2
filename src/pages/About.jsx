@@ -13,10 +13,10 @@ export default function About() {
 
   return (
     <div className="site-container interior">
-      <header className="page-heading">
+      <header className="page-heading about-heading">
         <h1>About</h1>
         <p className="lede">I’m Cem, an artificial intelligence MSc student in Edinburgh. My work spans language models, computer vision, and tools for software developers.</p>
-        <a className="text-link" href={profile.cv} download>Download CV <ArrowDownToLine size={16} aria-hidden="true" /></a>
+        <a className="button button-primary" href={profile.cv} download>Download CV <ArrowDownToLine size={17} aria-hidden="true" /></a>
       </header>
 
       <section className="about-section" aria-labelledby="education">

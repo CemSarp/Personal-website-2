@@ -303,6 +303,26 @@ h3 { font-size: 1.31rem; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.project-grid { align-items: stretch; }
+.project-grid .project-card-body { display: flex; flex-direction: column; }
+.project-grid .project-summary { flex: 1; }
+
+@media (min-width: 561px) {
+  @supports (grid-template-rows: subgrid) {
+    .project-grid { row-gap: .55rem; }
+    .project-grid > .project-card {
+      grid-row: span 5;
+      grid-template-rows: subgrid;
+      margin-block-end: .45rem;
+    }
+    .project-grid .project-card-body {
+      display: grid;
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+    }
+  }
+}
+
 .project-section + .project-section { margin-block-start: 3.5rem; }
 .project-section > h2 { margin-block-end: 1rem; }
 
@@ -576,6 +596,17 @@ h3 { font-size: 1.31rem; }
 .highlights li + li { margin-block-start: .26rem; }
 .highlights li::marker { color: var(--accent); }
 .stack { margin-block-start: .7rem; }
+.about-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: clamp(1rem, 5vw, 4rem);
+}
+
+.about-heading .button {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+}
+
 .about-section { margin-block-start: 2.6rem; }
 .about-section h2 { margin-block-end: .95rem; }
 
@@ -741,6 +772,9 @@ textarea { resize: vertical; }
   white-space: pre-line;
 }
 
+.qa-sources { display: flex; flex-wrap: wrap; gap: .15rem .85rem; }
+.qa-sources .text-link { min-height: 32px; font-size: .8rem; }
+
 .qa-form { flex: none; margin-block-start: .9rem; }
 .qa-form div { display: flex; gap: .6rem; margin-block-start: .32rem; }
 
@@ -785,6 +819,8 @@ textarea { resize: vertical; }
   }
   .site-header nav a { justify-content: start; border-radius: .75rem; padding-inline: .7rem; }
   .hero { grid-template-columns: minmax(0, 1fr); padding-block: 2.8rem 2.6rem; gap: 1.45rem; }
+  .about-heading .button { grid-row: 1; }
+  .about-heading .lede { grid-column: 1 / -1; }
   .portrait-frame { width: min(100% - .75rem, 14rem); }
   .hero-portrait { aspect-ratio: 1.48; }
   .section-heading { align-items: center; }

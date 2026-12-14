@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, MessageCircle, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { buildAnswer } from './answerBuilder.js'
 
 const suggestions = [
@@ -36,6 +37,7 @@ export default function ChatWidget() {
   const [modelState, setModelState] = useState(enabled ? 'scheduled' : 'off')
   const [progress, setProgress] = useState(0)
   const model = useRef(null)
+  const responding = useRef(false)
   const launcher = useRef(null)
   const heading = useRef(null)
   const history = useRef(null)
@@ -111,24 +113,29 @@ export default function ChatWidget() {
 
   async function ask(rawQuestion, suggested = false) {
     const question = rawQuestion.trim()
-    if (!question || waiting) return
+    if (!question || responding.current) return
 
     setInput('')
-    const fallback = buildAnswer(question)
-    let answer = fallback.answer
+    const activeModel = model.current
+    let result = buildAnswer(question, exchanges.at(-1)?.topic)
 
-    if (model.current && !fallback.grounded && !suggested) {
+    if (activeModel && result.candidates && !suggested) {
+      responding.current = true
       setWaiting(true)
       try {
-        answer = (await model.current.answer(question)) ?? fallback.answer
-      } catch {
-        setModelState('failed')
-        setEnabled(false)
+        result = (await activeModel.answer(question, result)) ?? result
+      } catch (error) {
+        if (error.name !== 'AbortError' && model.current === activeModel) {
+          setModelState('failed')
+          setEnabled(false)
+        }
       } finally {
+        responding.current = false
         setWaiting(false)
       }
     }
-    setExchanges((previous) => [...previous, { question, answer }])
+    const { answer, links, topic } = result
+    setExchanges((previous) => [...previous, { question, answer, links, topic }])
   }
 
   const status = {
@@ -165,10 +172,17 @@ export default function ChatWidget() {
               </div>
             )}
             <div role="log" aria-label="Portfolio answers" className="qa-results" ref={history}>
-              {exchanges.map(({ question, answer }, index) => (
+              {exchanges.map(({ question, answer, links }, index) => (
                 <div className="qa-exchange" key={index}>
                   <p><strong>{question}</strong></p>
                   <p>{answer}</p>
+                  {links?.length > 0 && (
+                    <div className="qa-sources">
+                      {links.map(({ label, url }) => url.startsWith('/') && !url.endsWith('.pdf')
+                        ? <Link className="text-link" key={url} to={url} onClick={close}>{label}</Link>
+                        : <a className="text-link" key={url} href={url}>{label}</a>)}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -184,8 +198,8 @@ export default function ChatWidget() {
             </form>
             {navigator.gpu && (
               <footer className="qa-mode">
-                <span title="Runs on this device. The first model download is about 210 MB.">{status}</span>
-                <button type="button" disabled={waiting} onClick={toggleModel}>
+                <span title="Runs on this device. The first model download is about 278 MB.">{status}</span>
+                <button type="button" onClick={toggleModel}>
                   {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
                 </button>
               </footer>

@@ -16,8 +16,8 @@ const answers = {
     languages: `Cem speaks ${skills.languages.map(({ name, level }) => `${name} (${level})`).join(', ')}. His IELTS score is 8.`,
 }
 
-function fact(answer, source) {
-    return { answer, confidence: 1, sources: [source] }
+function fact(answer, source, link) {
+    return { answer, confidence: 1, sources: [source], links: link ? [{ label: source, url: link }] : [] }
 }
 
 export function getExactFactAnswer(question) {
@@ -29,10 +29,10 @@ export function getExactFactAnswer(question) {
     if (/^(cv|resume|linkedin|github|contact)$/.test(q) ||
         /\b(contact|reach|message) (him|cem)\b/.test(q) ||
         (personal && /\b(cv|resume|linkedin|github|contact|get in touch)\b/.test(q))) {
-        if (/\b(cv|resume)\b/.test(q)) return fact(`Download his public CV at https://cemsarptakim.com${profile.cv}.`, 'CV')
-        if (/\blinkedin\b/.test(q)) return fact(`Cem’s LinkedIn profile is ${profile.linkedin}.`, 'LinkedIn')
-        if (/\bgithub\b/.test(q)) return fact(`Cem’s GitHub profile is ${profile.github}.`, 'GitHub')
-        return fact('Use the portfolio contact form at https://cemsarptakim.com/contact.', 'Contact')
+        if (/\b(cv|resume)\b/.test(q)) return fact(`Download his public CV at https://cemsarptakim.com${profile.cv}.`, 'CV', profile.cv)
+        if (/\blinkedin\b/.test(q)) return fact(`Cem’s LinkedIn profile is ${profile.linkedin}.`, 'LinkedIn', profile.linkedin)
+        if (/\bgithub\b/.test(q)) return fact(`Cem’s GitHub profile is ${profile.github}.`, 'GitHub', profile.github)
+        return fact('Use the portfolio contact form at https://cemsarptakim.com/contact.', 'Contact form', '/contact')
     }
 
     if (personal || /^(gpa|undergraduate gpa|ielts|ielts score|english|german|turkish|languages|minor|scholarship|education|degree|msc|masters|bsc|university of edinburgh|sabanci university|internships|projects|coursework)$/.test(q)) {

@@ -7,6 +7,7 @@ function send(worker, message, milliseconds, onProgress, signal) {
       signal?.removeEventListener('abort', abort)
       worker.onmessage = null
       worker.onerror = null
+      worker.onmessageerror = null
       callback(value)
     }
 
@@ -18,9 +19,10 @@ function send(worker, message, milliseconds, onProgress, signal) {
       else settle(resolve, data.result)
     }
     worker.onerror = (event) => settle(reject, new Error(event.message))
+    worker.onmessageerror = () => settle(reject, new Error('Could not read the local model response.'))
     if (signal?.aborted) return abort()
     signal?.addEventListener('abort', abort, { once: true })
-    worker.postMessage(message)
+    try { worker.postMessage(message) } catch (error) { settle(reject, error) }
   })
 }
 
@@ -30,12 +32,12 @@ export async function loadLocalModel(onProgress, signal) {
     await send(worker, { type: 'load' }, 120_000, onProgress, signal)
 
     return {
-      answer(question) {
+      answer(question, prepared) {
         return selectPortfolioAnswer(question, (records) => send(worker, {
           type: 'select',
           question,
-          records: records.map(({ text }) => text.slice(0, 260)),
-        }, 15_000))
+          records: records.map(({ text }) => text.slice(0, 460)),
+        }, 5000, undefined, signal), prepared)
       },
       dispose() { worker.terminate() },
     }
