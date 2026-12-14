@@ -1,4 +1,4 @@
-import { selectPortfolioAnswer } from './answerBuilder.js'
+import { answerWithPortfolioAgent } from './agent.js'
 
 function send(worker, message, milliseconds, onProgress, signal) {
   return new Promise((resolve, reject) => {
@@ -32,12 +32,9 @@ export async function loadLocalModel(onProgress, signal) {
     await send(worker, { type: 'load' }, 120_000, onProgress, signal)
 
     return {
-      answer(question, prepared) {
-        return selectPortfolioAnswer(question, (records) => send(worker, {
-          type: 'select',
-          question,
-          records: records.map(({ text }) => text.slice(0, 460)),
-        }, 5000, undefined, signal), prepared)
+      answer(question, previousTopic, fallback) {
+        return answerWithPortfolioAgent(question, previousTopic, (type, input) =>
+          send(worker, { type, ...input }, 8000, undefined, signal), fallback)
       },
       dispose() { worker.terminate() },
     }

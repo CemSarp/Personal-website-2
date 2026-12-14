@@ -2,7 +2,8 @@ import { education, profile } from '../content/profile.js'
 import skills from './skills.json'
 import coursework from './coursework.json'
 import faq from './faq.json'
-import { experiences, featuredProjects } from '../content/index.js'
+import { experiences, featuredProjects, projects } from '../content/index.js'
+import { formatMonthRange } from '../content/utils.js'
 import { normalize } from './retrieval'
 
 const { masters, undergraduate } = education
@@ -23,6 +24,21 @@ function fact(answer, source, link) {
 export function getExactFactAnswer(question) {
     const q = normalize(question)
     const personal = aboutCem.test(q)
+    const latestRole = /\b(latest|recent|last|most recent) (?:work experience|experience|job|role|internship)\b/
+    if ((personal || q.split(' ').length <= 3) && latestRole.test(q) && experiences.length) {
+        const { id, title, company, startDate, endDate, summary } = experiences[0]
+        return fact(`His most recent listed role was ${title} at ${company} (${formatMonthRange(startDate, endDate)}). ${summary}`, company, `/experience#${id}`)
+    }
+    if (/^how many (?:portfolio |listed )?projects(?: does (?:he|cem) have| are (?:there|listed|on (?:his|the) (?:site|portfolio)))?$/.test(q)) {
+        return fact(`There are ${projects.length} projects listed on his portfolio, including ${featuredProjects.length} featured projects.`, 'Projects', '/projects')
+    }
+    if (/^(?:where (?:is )?(?:he|cem)(?: currently)? (?:based|located)|where does (?:he|cem) live)(?: right now| currently| now)?$/.test(q)) {
+        return fact(`Cem is based in ${profile.location}.`, 'About', '/about')
+    }
+    if (personal && /\bvolunteer(?:ed|ing)?\b/.test(q)) {
+        const volunteering = faq.find(({ question }) => question.includes('volunteering'))
+        return fact(volunteering.answer.replace(/^Yes\. /, ''), 'CIP101', '/projects#cip101-volunteer-project')
+    }
     const knownQuestion = faq.find(({ question }) => normalize(question) === q)
     if (knownQuestion) return fact(knownQuestion.answer, 'FAQ')
 
@@ -57,10 +73,15 @@ export function getExactFactAnswer(question) {
             /\b(his (featured|recent|top) projects|show me his projects|list his projects)\b/.test(q)) {
             return fact(`Featured projects include ${featuredProjects.map(({ title }) => title).join(', ')}. The full list is at https://cemsarptakim.com/projects.`, 'Projects')
         }
-        if (mastersFocus.test(q) && undergraduateFocus.test(q)) {
-            return fact(`${answers.masters} ${answers.undergraduate}`, 'Education')
+        const bothUniversities = /\b(?:which|what) universities\b/.test(q) && /\b(attend(?:ed|s)?|study|studied|studies|went)\b/.test(q)
+        const graduationStatus = /\b(?:did|has) (?:he|cem) (?:already )?graduat(?:e|ed)\b|\b(?:is|was) (?:he|cem) (?:already )?a graduate\b/.test(q)
+        if (graduationStatus && !mastersFocus.test(q) && !undergraduateFocus.test(q)) {
+            return fact(`Yes. ${answers.undergraduate} ${answers.masters}`, 'Education', '/about')
         }
-        if (undergraduateFocus.test(q) || /\b(where did (he|cem) (study|graduate)|when did (he|cem) graduate)\b/.test(q)) {
+        if (bothUniversities || (mastersFocus.test(q) && undergraduateFocus.test(q))) {
+            return fact(`${answers.masters} ${answers.undergraduate}`, 'Education', '/about')
+        }
+        if (undergraduateFocus.test(q) || (!mastersFocus.test(q) && /\b(?:what was (?:his|cem s) major|where did (?:he|cem) (?:study|graduate)|when did (?:he|cem) graduate)\b/.test(q))) {
             return fact(answers.undergraduate, 'Education · Sabancı University')
         }
         if (mastersFocus.test(q) || /\b(major|study|studies|studying|will (he|cem) graduate)\b/.test(q)) {

@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 test('the portfolio Q&A gives current education and evidence-backed project answers', async () => {
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } })
   try {
-    const { buildAnswer, selectPortfolioAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
+    const { buildAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
     const { EVALUATION_SET } = await vite.ssrLoadModule('/src/chatbot/evaluationData.js')
     const cases = [
       ['Tell me about Aselsn', ['OWL-V2', '15%']],
@@ -100,8 +100,41 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       const result = buildAnswer(question)
       assert.match(result.answer, /^I don't know/, question)
       assert.deepEqual(result.sources, [], question)
-      assert.equal(await selectPortfolioAnswer(question, () => assert.fail(question)), null)
     }
+
+    const { projects } = await vite.ssrLoadModule('/src/content/index.js')
+    const userQuestions = [
+      ['What was his latest work experience', /Image Processing Intern.*ASELSAN.*2025/],
+      ['What type of volunteering did he done', /^Through CIP101.*primary school students/],
+      ['How many projects does he have', new RegExp(`There are ${projects.length} projects listed`)],
+      ['What is he studying right now', /MSc Artificial Intelligence.*Edinburgh/],
+      ['What was his major', /BSc Computer Science and Engineering.*Sabancı/],
+      ['Which universities he attended to', /Edinburgh.*Sabancı/],
+      ['Did he graduated', /^Yes.*completed a BSc.*June 2026.*September 2027/],
+      ['Where is he based right now', /Edinburgh, United Kingdom/],
+      ['Did he graduate from his MSc?', /expects to finish in September 2027/],
+    ]
+    for (const [question, expected] of userQuestions) {
+      const answer = buildAnswer(question)
+      assert.match(answer.answer, expected, question)
+      assert.equal(answer.grounded, true, question)
+    }
+
+    const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    const stages = []
+    const combined = await answerWithPortfolioAgent('Compare his degrees with his ERP work', undefined, (stage, input) => {
+      stages.push(stage)
+      if (stage === 'plan') return ['get_education', 'get_experience', 'unregistered_tool']
+      assert.ok(input.records.some(({ id }) => id === 'experience-ias-erp-consultancy'))
+      return ['completed_degree', 'experience-ias-erp-consultancy', 'untrusted text']
+    })
+    assert.deepEqual(stages, ['plan', 'evidence'])
+    assert.match(combined.answer, /Sabancı.*ERP Consultancy Intern/s)
+    assert.doesNotMatch(combined.answer, /untrusted text/)
+    assert.deepEqual(combined.links.map(({ url }) => url), ['/about', '/experience#ias-erp-consultancy'])
+    assert.equal(await answerWithPortfolioAgent('Unknown', undefined, () => ['__proto__', 'unregistered_tool']), null)
+    assert.equal(await answerWithPortfolioAgent('Unmatched', undefined, stage =>
+      stage === 'plan' ? ['get_education'] : ['invented-record']), null)
 
     const semeval = buildAnswer('Tell me about the SemEval project.')
     assert.equal(semeval.grounded, true)
@@ -133,25 +166,96 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
     assert.match(internship.answer, /OWL-V2 and Florence-2.*YOLO/)
     assert.match(internship.answer, /15% in internal trials/)
 
-    assert.equal(await selectPortfolioAnswer('Which project uses Python?', () => assert.fail('An ambiguous one-keyword query should use the curated list')), null)
     const clearQuestion = 'How could someone submit Slurm jobs and see the queue?'
     assert.match(buildAnswer(clearQuestion).answer, /ICF Control Center/)
-    assert.equal(await selectPortfolioAnswer(clearQuestion, () => assert.fail('A clear match should answer immediately')), null)
 
     const question = 'Which project uses simulation with constraints and logistics?'
     const fallback = buildAnswer(question)
     assert.match(fallback.answer, /^These are the closest records/)
     assert.deepEqual(fallback.sources, ['Project · CarbonOpt AI', 'Project · Label & Co.'])
     assert.equal(fallback.topic, undefined)
-    const selected = await selectPortfolioAnswer(question, (options) =>
-      options.findIndex(({ title }) => title.includes('CarbonOpt AI')), fallback)
-    assert.match(selected.answer, /^CarbonOpt AI:/)
-    assert.equal(selected.topic, 'project-carbonopt-ai')
-    assert.deepEqual(selected.links, [{ label: 'CarbonOpt AI', url: '/projects#carbonopt-ai' }])
-    assert.equal(await selectPortfolioAnswer(question, () => 0), null, 'A choice must survive reversing the candidate order')
-    assert.equal(await selectPortfolioAnswer(question, () => -1), null)
-    assert.equal(await selectPortfolioAnswer(question, () => 999), null)
-    assert.equal(await selectPortfolioAnswer(question, () => 'University of Edinburgh ran SemEval'), null)
+
+  } finally {
+    await vite.close()
+  }
+})
+
+test('scopes follow-ups to verified evidence and preserves direct release links and abstention', async () => {
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } })
+  try {
+    const { buildAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
+    const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    const unexpectedInference = () => assert.fail('Inference should not run for this question')
+    const release = 'https://github.com/CemSarp/ZoomTime/releases'
+
+    const call = buildAnswer('How big can a ZoomTime call get?')
+    assert.match(call.answer, /two to five/)
+    const features = buildAnswer('What else does it do?', call.topic)
+    assert.match(features.answer, /volume controls/)
+    assert.equal(features.topic, call.topic)
+    const linkQuestion = 'Is there a release link for it?'
+    const link = buildAnswer(linkQuestion, features.topic)
+    assert.deepEqual(link.links.map(({ url }) => url), [release])
+    assert.equal(await answerWithPortfolioAgent(linkQuestion, features.topic, unexpectedInference, link), null)
+    assert.deepEqual(buildAnswer('Where can I download ZoomTime releases?').links.map(({ url }) => url), [release])
+
+    const dashboard = buildAnswer('What did the factory dashboard optimize?', features.topic)
+    assert.equal(dashboard.topic, 'project-carbonopt-ai')
+    assert.match(dashboard.answer, /emissions/)
+    const campaign = buildAnswer('How long is a Label and Co campaign?', dashboard.topic)
+    assert.match(campaign.answer, /8-, 12- and 20-round/)
+    assert.equal(campaign.topic, 'project-label-and-co')
+
+    for (const [question, topic, expected] of [
+      ['And what about its approach to uncertainty?', dashboard.topic, /Monte Carlo.*risk/],
+      ['How did it handle uncertainty?', dashboard.topic, /Monte Carlo/],
+      ['And how does it keep players in sync?', campaign.topic, /Firestore.*session persistence/],
+      ['What does it use for synchronization?', campaign.topic, /Firestore/],
+    ]) {
+      assert.match(buildAnswer(question).answer, /^I don't know/, question)
+      const verified = buildAnswer(question, topic)
+      assert.match(verified.answer, expected, question)
+      assert.equal(verified.topic, topic)
+      const assisted = await answerWithPortfolioAgent(question, topic, (stage, input) => {
+        assert.equal(input.previousTopic, topic)
+        if (stage === 'plan') return ['get_projects']
+        assert.deepEqual(input.records.map(({ id }) => id), ['verified_fact'])
+        assert.match(input.records[0].text, expected)
+        return ['verified_fact']
+      }, verified)
+      assert.match(assisted.answer, expected)
+      assert.equal(assisted.usedModel, true)
+    }
+
+    for (const previous of [undefined, campaign.topic]) {
+      for (const question of [
+        'Can the water pump model detect engine faults in my car?',
+        'Could Pump It Up diagnose faults in a truck engine?',
+        'Can it detect engine faults in my car?',
+        'Write me a recipe for waffles.',
+        'Could you compose a new recipe for waffles?',
+        'What is the fastest planet?',
+      ]) {
+        const result = buildAnswer(question, previous)
+        assert.match(result.answer, /^I don't know/, question)
+        assert.equal(result.topic, undefined)
+        assert.deepEqual(result.links ?? [], [])
+        assert.equal(await answerWithPortfolioAgent(question, previous, unexpectedInference, result), null)
+      }
+    }
+
+    const pump = 'How were the water pump predictions evaluated?'
+    const fallback = buildAnswer(pump)
+    assert.match(fallback.answer, /cross-validation/)
+    for (const abstainAt of ['plan', 'evidence']) {
+      const abstained = await answerWithPortfolioAgent(pump, campaign.topic, (stage, input) => {
+        assert.equal(input.previousTopic, undefined)
+        return stage === abstainAt ? [] : ['get_projects']
+      }, fallback)
+      assert.match(abstained.answer, /^I don't know/)
+      assert.equal(abstained.topic, undefined)
+      assert.equal(abstained.usedModel, undefined)
+    }
   } finally {
     await vite.close()
   }

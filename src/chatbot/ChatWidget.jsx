@@ -117,13 +117,19 @@ export default function ChatWidget() {
 
     setInput('')
     const activeModel = model.current
-    let result = buildAnswer(question, exchanges.at(-1)?.topic)
+    let usedModel = false
+    const previousTopic = exchanges.at(-1)?.topic
+    let result = buildAnswer(question, previousTopic)
 
-    if (activeModel && result.candidates && !suggested) {
+    if (activeModel && !result.blocked && !result.linkRequest && !suggested) {
       responding.current = true
       setWaiting(true)
       try {
-        result = (await activeModel.answer(question, result)) ?? result
+        const selection = await activeModel.answer(question, previousTopic, result)
+        if (selection) {
+          result = selection
+          usedModel = selection.usedModel === true
+        }
       } catch (error) {
         if (error.name !== 'AbortError' && model.current === activeModel) {
           setModelState('failed')
@@ -135,7 +141,7 @@ export default function ChatWidget() {
       }
     }
     const { answer, links, topic } = result
-    setExchanges((previous) => [...previous, { question, answer, links, topic }])
+    setExchanges((previous) => [...previous, { question, answer, links, topic, usedModel }])
   }
 
   const status = {
@@ -172,10 +178,11 @@ export default function ChatWidget() {
               </div>
             )}
             <div role="log" aria-label="Portfolio answers" className="qa-results" ref={history}>
-              {exchanges.map(({ question, answer, links }, index) => (
+              {exchanges.map(({ question, answer, links, usedModel }, index) => (
                 <div className="qa-exchange" key={index}>
                   <p><strong>{question}</strong></p>
                   <p>{answer}</p>
+                  {usedModel && <small className="metadata">AI-assisted match</small>}
                   {links?.length > 0 && (
                     <div className="qa-sources">
                       {links.map(({ label, url }) => url.startsWith('/') && !url.endsWith('.pdf')
@@ -186,7 +193,7 @@ export default function ChatWidget() {
                 </div>
               ))}
             </div>
-            {waiting && <p className="qa-status" role="status">Finding a matching portfolio record…</p>}
+            {waiting && <p className="qa-status" role="status">Looking up portfolio evidence…</p>}
             <form className="qa-form" onSubmit={(event) => { event.preventDefault(); ask(input) }}>
               <label htmlFor="portfolio-question">Your question</label>
               <div>
@@ -198,7 +205,7 @@ export default function ChatWidget() {
             </form>
             {navigator.gpu && (
               <footer className="qa-mode">
-                <span title="Runs on this device. The first model download is about 278 MB.">{status}</span>
+                <span title="Local AI chooses tools and evidence for typed questions. Model files are downloaded once and cached by the browser.">{status}</span>
                 <button type="button" onClick={toggleModel}>
                   {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
                 </button>
