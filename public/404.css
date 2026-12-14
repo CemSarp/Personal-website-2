@@ -1,0 +1,32 @@
+:root {
+  color-scheme: dark;
+  color: #edf0f2;
+  background: #15181c;
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+
+main {
+  width: min(80%, 42rem);
+  margin: 16vh auto 4rem;
+}
+
+p {
+  color: #aab5bf;
+  font: .85rem ui-monospace, monospace;
+}
+
+h1 {
+  font-size: clamp(2.3rem, 8vw, 4rem);
+  line-height: 1.1;
+  letter-spacing: -.05em;
+}
+
+a {
+  color: #a8c8e8;
+  text-underline-offset: .25em;
+}
+
+a:focus-visible {
+  outline: 2px solid #a8c8e8;
+  outline-offset: 5px;
+}

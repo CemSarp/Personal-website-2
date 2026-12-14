@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { SpeedInsights } from '@vercel/speed-insights/react'
+import { Analytics } from '@vercel/analytics/react'
 
 import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
@@ -8,54 +10,57 @@ import About from './pages/About.jsx'
 import Projects from './pages/Projects.jsx'
 import Contact from './pages/Contact.jsx'
 import Experience from './pages/Experience.jsx'
-import GridBackground from './components/GridBackground.jsx'
+import { profile } from './content/profile.js'
 
-import ChatWidget from './chatbot/ChatWidget.jsx'
+const titles = { '/about': 'About', '/projects': 'Projects', '/experience': 'Experience', '/contact': 'Contact' }
 
-import { SpeedInsights } from '@vercel/speed-insights/react'
-import { Analytics } from '@vercel/analytics/react'
+function NotFound() {
+  return (
+    <section className="site-container interior">
+      <p className="metadata">404</p>
+      <h1>Page not found</h1>
+      <Link className="text-link" to="/">Back to home</Link>
+    </section>
+  )
+}
 
 export default function App() {
-  // Dynamic accent cycle for TiltCard glow effects
+  const { pathname, hash } = useLocation()
+  const page = pathname.replace(/\/$/, '')
+  const title = page ? titles[page] ?? 'Page not found' : null
+
   useEffect(() => {
-    const palette = [
-      ['24,188,156', '51,177,255'],
-      ['51,177,255', '155,89,182'],
-      ['155,89,182', '24,188,156'],
-    ]
-    let i = 0
-    const tick = () => {
-      const [a, b] = palette[i % palette.length]
-      document.documentElement.style.setProperty('--acc1', a)
-      document.documentElement.style.setProperty('--acc2', b)
-      i++
+    document.title = title ? `${title} · ${profile.name}` : `${profile.name} · Portfolio`
+  }, [title])
+
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo(0, 0)
+      return
     }
-    tick()
-    const id = setInterval(tick, 6000)
-    return () => clearInterval(id)
-  }, [])
+
+    const target = document.getElementById(hash.slice(1))
+    target?.scrollIntoView()
+    target?.focus({ preventScroll: true })
+  }, [pathname, hash])
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#020617]">
-      <GridBackground />
-
+    <>
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar />
-
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/experience" element={<Experience />} />
           <Route path="/projects" element={<Projects />} />
+          <Route path="/experience" element={<Experience />} />
+          <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-
       <Footer />
-
       <Analytics />
       <SpeedInsights />
-      <ChatWidget />
-    </div>
+    </>
   )
 }

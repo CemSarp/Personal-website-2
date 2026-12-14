@@ -7,28 +7,21 @@
     "dev": "vite",
     "test": "node --test",
     "validate:content": "node scripts/content-validator.mjs",
-    "build": "npm run validate:content && chmod +x node_modules/.bin/vite && vite build",
+    "build": "npm run validate:content && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@react-three/fiber": "^8.18.0",
     "@vercel/analytics": "^1.5.0",
     "@vercel/speed-insights": "^1.3.1",
-    "framer-motion": "^11.2.10",
     "lucide-react": "^0.454.0",
-    "prop-types": "^15.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.2",
-    "three": "^0.183.2"
+    "react-router-dom": "^6.26.2"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.7.0",
-    "autoprefixer": "^10.4.21",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.17",
     "vite": "^7.1.2"
   }
 }

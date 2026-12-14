@@ -1,17 +1,18 @@
 {
-  "title": "Research Assistant – PURE Initiative, Sabancı University",
+  "title": "Disaster Relief Communications",
   "date": "2024-06-01",
   "category": "Research",
-  "accentColor": "#60a5fa",
-  "emoji": "📊",
   "summary": "Data-driven research under Sabancı University’s PURE program on CSR communication during the 2023 Kahramanmaraş earthquake.",
   "highlights": [
-    "Scraped and labeled thousands of posts on Platform X.",
-    "Mapped content types to engagement outcomes.",
-    "Found that emotional storytelling with images improved trust and interaction.",
-    "Produced actionable guidance for disaster-time CSR communication."
+    "Classified posts from 60 companies and compared how different message types related to public engagement.",
+    "Summarized the findings on visual and narrative approaches in the project report."
   ],
-  "tags": ["Research", "Data", "CSR", "Python"],
+  "tags": [
+    "Research",
+    "Data",
+    "CSR",
+    "Python"
+  ],
   "links": [
     {
       "label": "View Report",

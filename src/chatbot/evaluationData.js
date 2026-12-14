@@ -1,7 +1,15 @@
 export const EVALUATION_SET = [
     {
+        question: 'Where did he complete his undergraduate degree?',
+        mustInclude: ['Sabancı University', 'June 2026'],
+    },
+    {
+        question: 'Tell me about ICF Control Center.',
+        mustInclude: ['GPU', 'Slurm'],
+    },
+    {
         question: "What is Cem's major?",
-        mustInclude: ['Computer Science and Engineering', 'Sabancı University'],
+        mustInclude: ['Artificial Intelligence', 'University of Edinburgh'],
     },
     {
         question: 'Does he have a minor?',
@@ -9,7 +17,7 @@ export const EVALUATION_SET = [
     },
     {
         question: 'What is his GPA?',
-        mustInclude: ['3.49/4.00'],
+        mustInclude: ['3.54/4.00'],
     },
     {
         question: 'What is his IELTS score?',

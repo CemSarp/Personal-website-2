@@ -1,0 +1,22 @@
+{
+  "title": "Pump It Up",
+  "date": "2026-06-08",
+  "category": "Applied machine learning",
+  "summary": "A DrivenData competition project that predicts the operating condition of water pumps in Tanzania.",
+  "highlights": [
+    "Built an R pipeline for 59,400 field records, including grouping high-cardinality features and tuning a random forest with five-fold cross-validation.",
+    "Reached 0.8205 accuracy on the public leaderboard."
+  ],
+  "tags": [
+    "R",
+    "ranger",
+    "caret",
+    "tidyverse"
+  ],
+  "links": [
+    {
+      "label": "Code and report",
+      "url": "https://github.com/CemSarp/Pump-it-Up-DrivenData"
+    }
+  ]
+}

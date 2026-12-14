@@ -12,9 +12,11 @@ function isDate(value) {
 
 function isLink(value) {
   if (typeof value !== 'string') return false
-  if (value.startsWith('/') && !value.startsWith('//')) return true
-
   try {
+    if (value.startsWith('/')) {
+      const origin = 'https://cemsarptakim.com'
+      return !value.startsWith('//') && new URL(value, origin).origin === origin
+    }
     return new URL(value).protocol === 'https:'
   } catch {
     return false
@@ -38,7 +40,7 @@ function validateCommon(entry, label, errors, fields) {
     requireText(entry, field, label, errors)
   }
 
-  if (typeof entry.accentColor !== 'string' || !COLOR_PATTERN.test(entry.accentColor)) {
+  if (entry.accentColor !== undefined && !COLOR_PATTERN.test(entry.accentColor)) {
     errors.push(`${label}.accentColor must be a 6-digit hex color`)
   }
 
@@ -51,7 +53,7 @@ function validateProjects(projects, errors) {
 
   projects.forEach((project, index) => {
     const label = `projects[${index}]`
-    validateCommon(project, label, errors, ['id', 'title', 'category', 'emoji', 'summary'])
+    validateCommon(project, label, errors, ['id', 'title', 'category', 'summary'])
 
     if (!isDate(project.date)) errors.push(`${label}.date must be YYYY-MM-DD`)
     if (ids.has(project.id)) errors.push(`${label}.id must be unique`)
@@ -79,7 +81,7 @@ function validateExperiences(experiences, errors) {
 
   experiences.forEach((experience, index) => {
     const label = `experiences[${index}]`
-    validateCommon(experience, label, errors, ['id', 'title', 'emoji', 'summary'])
+    validateCommon(experience, label, errors, ['id', 'title', 'summary'])
     for (const field of ['company', 'type', 'location']) requireText(experience, field, label, errors)
 
     if (!isDate(experience.startDate)) errors.push(`${label}.startDate must be YYYY-MM-DD`)
@@ -105,8 +107,8 @@ export function validateContent({ projects, experiences }) {
 async function readCollection(directory) {
   const files = (await readdir(directory)).filter((file) => file.endsWith('.json')).sort()
   return Promise.all(files.map(async (file) => ({
-    id: path.basename(file, '.json'),
     ...JSON.parse(await readFile(path.join(directory, file), 'utf8')),
+    id: path.basename(file, '.json'),
   })))
 }
 

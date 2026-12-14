@@ -1,0 +1,22 @@
+{
+  "title": "Label & Co.",
+  "date": "2026-06-23",
+  "category": "Graduation project",
+  "summary": "A multiplayer simulation that teaches how decisions in one part of a supply chain affect the other teams.",
+  "highlights": [
+    "Built the round engine for a 20-round simulation across sales, purchasing, production and logistics.",
+    "Used Firestore to synchronize shared state with lobbies, session persistence and safeguards against stale or duplicate writes."
+  ],
+  "tags": [
+    "React",
+    "Tailwind CSS",
+    "Cloud Firestore",
+    "Vercel"
+  ],
+  "links": [
+    {
+      "label": "Source",
+      "url": "https://github.com/CemSarp/Label-Co"
+    }
+  ]
+}

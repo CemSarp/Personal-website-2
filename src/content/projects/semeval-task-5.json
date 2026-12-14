@@ -1,0 +1,22 @@
+{
+  "title": "SemEval Task 5",
+  "date": "2026-11-02",
+  "category": "Natural language processing",
+  "summary": "A five-person team project on how readers judge the plausibility of an ambiguous word sense in a short story.",
+  "highlights": [
+    "Designed the QuadPool regression head and narrative markers so the model could use context from different parts of the story.",
+    "The team’s post-competition run scored 0.761 on the official-test average across Spearman and Acc@SD."
+  ],
+  "tags": [
+    "Python",
+    "PyTorch",
+    "DeBERTa-v3-large",
+    "LoRA"
+  ],
+  "links": [
+    {
+      "label": "Code and results",
+      "url": "https://github.com/CemSarp/SemEval-Task-5-WSD"
+    }
+  ]
+}

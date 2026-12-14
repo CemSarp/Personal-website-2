@@ -1,9 +1,7 @@
 {
-  "title": "XAMPP MySQL Web App – Marketplace & Support",
+  "title": "MySQL Marketplace",
   "date": "2025-03-18",
-  "category": "Backend / DB",
-  "accentColor": "#818cf8",
-  "emoji": "🗄️",
+  "category": "Database systems",
   "summary": "Built a course project marketplace app with a normalized MySQL schema, stored procedures for safe transactions, and triggers for data integrity. Integrated a MongoDB support ticket system with status tracking and admin views.",
   "highlights": [
     "Modeled users, vehicles, listings, prices, and photos relationally.",
@@ -11,10 +9,15 @@
     "Used triggers to enforce rules and log changes.",
     "Added a MongoDB ticket workflow with comments, filtering, and closure."
   ],
-  "tags": ["PHP", "MySQL", "MongoDB", "XAMPP"],
+  "tags": [
+    "PHP",
+    "MySQL",
+    "MongoDB",
+    "XAMPP"
+  ],
   "links": [
     {
-      "label": "Open Repository",
+      "label": "Source",
       "url": "https://github.com/CemSarp/Mysql-marketplace-webapp"
     }
   ]

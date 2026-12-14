@@ -17,3 +17,8 @@ out/
 .vercel/
 .netlify/
 .turbo/
+
+# Local environment and deployment credentials
+.env
+.env.*
+!.env.example

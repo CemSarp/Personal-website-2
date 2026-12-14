@@ -1,4 +1,4 @@
-import education from './education.json'
+import { education } from '../content/profile.js'
 import skills from './skills.json'
 import coursework from './coursework.json'
 import { experiences } from '../content/index.js'
@@ -12,15 +12,8 @@ const languageMap = Object.fromEntries(
 )
 
 export const EXACT_FACTS = {
-    name: education.name,
-    headline: education.headline,
-    university: education.university,
-    location: education.location,
-    major: education.major,
-    minor: education.minor,
-    year: education.year,
-    gpa: education.gpa,
-    scholarship: education.scholarship,
+    masters: education.masters,
+    undergraduate: education.undergraduate,
     englishLevel: languageMap.english?.level || 'C1',
     ielts: '8',
     germanLevel: languageMap.german?.level || 'A2',
@@ -42,7 +35,7 @@ export function getExactFactAnswer(question) {
 
     if (/\b(gpa|grade point average)\b/.test(q)) {
         return {
-            answer: `His cumulative GPA is ${EXACT_FACTS.gpa}.`,
+            answer: `His undergraduate GPA was ${EXACT_FACTS.undergraduate.gpa}.`,
             confidence: 1,
             sources: ['Exact Fact · GPA'],
         }
@@ -80,35 +73,28 @@ export function getExactFactAnswer(question) {
         }
     }
 
-    if (/\b(major|what does he study|what is he studying|field of study|department)\b/.test(q)) {
+    const { masters, undergraduate } = EXACT_FACTS
+    if (/\bminor\b/.test(q)) {
         return {
-            answer: `He is a ${EXACT_FACTS.major} student at ${EXACT_FACTS.university}.`,
+            answer: `His undergraduate minor was ${undergraduate.minor}.`,
             confidence: 1,
-            sources: ['Exact Fact · Major'],
+            sources: ['Education · Sabancı University'],
         }
     }
 
-    if (/\b(minor)\b/.test(q)) {
+    if (/\b(bachelor|bachelors|bsc|undergrad|undergraduate|sabancı|sabanci|computer science and engineering)\b/.test(q)) {
         return {
-            answer: `His minor is ${EXACT_FACTS.minor}.`,
+            answer: `He completed a ${undergraduate.degree} at ${undergraduate.university} in ${undergraduate.completed}, with a minor in ${undergraduate.minor}.`,
             confidence: 1,
-            sources: ['Exact Fact · Minor'],
+            sources: ['Education · Sabancı University'],
         }
     }
 
-    if (/\b(university|school|college)\b/.test(q) && !/\bhigh school\b/.test(q)) {
+    if (/\b(major|msc|master|masters|edinburgh|graduate degree|postgraduate|what does he study|what is he studying|field of study|department|university|college|graduate|graduation)\b/.test(q) && !/\b(high school|school project|university project)\b/.test(q)) {
         return {
-            answer: `He studies at ${EXACT_FACTS.university}.`,
+            answer: `He is studying for an ${masters.degree} at the ${masters.university}, with expected completion in ${masters.expected}.`,
             confidence: 1,
-            sources: ['Exact Fact · University'],
-        }
-    }
-
-    if (/\b(year|senior|4th year|fourth year)\b/.test(q)) {
-        return {
-            answer: `He is currently a ${EXACT_FACTS.year}.`,
-            confidence: 1,
-            sources: ['Exact Fact · Year'],
+            sources: ['Education · University of Edinburgh'],
         }
     }
 

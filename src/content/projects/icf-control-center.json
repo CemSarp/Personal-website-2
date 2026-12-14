@@ -1,0 +1,26 @@
+{
+  "title": "ICF Control Center",
+  "date": "2026-11-17",
+  "category": "Developer tooling",
+  "summary": "An unofficial macOS app for the University of Edinburgh’s Informatics Compute Facility GPU cluster.",
+  "highlights": [
+    "Built an interface for checking GPU availability, submitting Slurm jobs and following logs.",
+    "Added a GPU workbench for running and comparing build and training tasks over SSH."
+  ],
+  "tags": [
+    "TypeScript",
+    "Tauri",
+    "Slurm",
+    "SSH"
+  ],
+  "links": [
+    {
+      "label": "Source",
+      "url": "https://github.com/CemSarp/ICF-GUI"
+    },
+    {
+      "label": "Releases",
+      "url": "https://github.com/CemSarp/ICF-GUI/releases/latest"
+    }
+  ]
+}

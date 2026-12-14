@@ -1,60 +1,43 @@
-# Portfolio Architecture and Content Admin
+# Portfolio architecture and maintenance
 
-## Application Map
+The portfolio is a static React site built by Vite and hosted by Vercel. It has five public routes, a contact form that posts directly to Formspree, and a local portfolio Q&A. GitHub is the content editor.
 
-This map starts at GitHub commit `b24ae17`. `index.html` loads `src/main.jsx`, which mounts the React Router app and imports the global styles. Vite emits the production site into `dist/`.
+## Application map
 
-| Route | Owns | Reads or calls |
+`index.html` loads `src/main.jsx`, which mounts React Router and imports the shared stylesheet. `src/App.jsx` owns the route table, site navigation, footer, titles, anchor navigation, and Vercel Analytics and Speed Insights.
+
+| Route | Owns | Source |
 | --- | --- | --- |
-| `/` and `/about` | Introduction, biography, CV links | Page-local copy and public CV assets |
-| `/projects` | Project catalogue | `src/content/projects/` |
-| `/experience` | Internship timeline | `src/content/experiences/` |
-| `/contact` | Validated message form | Formspree from the browser |
-| `/admin/` | Decap editor | GitHub API using the access token from `/api/auth` and `/api/callback` |
+| `/` | Short introduction and selected work | Shared profile, portrait, featured projects and latest experience |
+| `/projects` | Full catalogue and permanent project anchors | `src/content/projects/` |
+| `/experience` | Internship records and dates | `src/content/experiences/` |
+| `/about` | Education, skills, CV link, and Portfolio Q&A | Shared profile and education, skill list, and local answers |
+| `/contact` | Accessible message form and profile links | `src/contact.js` posts to Formspree |
 
-The local chatbot loads the portfolio collections, education, skills, coursework, and FAQ data. Its flow is exact-fact lookup, keyword retrieval, then answer formatting. Education copy in Home, About, and the chatbot can currently drift. The Vercel rewrite serves the React shell for all unmatched paths.
+The only verified message delivery signal in the UI is Formspree returning success. A failed request leaves the draft available for retry. The hidden `_gotcha` field goes to Formspree with the message.
 
-`src/main.jsx` mounts React Router and `src/App.jsx` provides the shared navigation, footer, analytics, visual grid, and chatbot. The public routes are Home, About, Experience, Projects, and Contact. Vercel serves the Vite build and preserves client-side routes with the rewrite in `vercel.json`.
+### Content and Q&A flow
 
-Projects and Experience are the editable portfolio boundary. Their JSON files live under `src/content/projects/` and `src/content/experiences/`; `src/content/index.js` loads each folder at build time, derives its stable ID from its filename, and sorts entries newest-first. `src/content/utils.js` formats timeline dates for the Experience page.
+`src/content/index.js` loads the project and experience JSON at build time, derives IDs from filenames, and sorts by date. Home selects featured project IDs in the same module. Projects links each entry as `/projects#<filename-without-.json>`.
 
-The chatbot imports that same content module. `knowledge.js` turns the entries into searchable knowledge, and `exactFacts.js` derives the internship-company answer. Do not restore page-local arrays or a second chatbot copy of this content.
+The Home and About pages and the Q&A share `src/content/profile.js` for identity and education. The Q&A checks exact education and other known facts before scoring matching entries from the same project and experience collections. Skills, coursework, volunteering and FAQ entries sit next to the Q&A. Questions and answers stay in memory inside the visitor’s browser.
 
-## Content Schema
+## Editing content
 
-Every project JSON file requires `title`, `date` (`YYYY-MM-DD`), `category`, `accentColor` (`#RRGGBB`), `emoji`, `summary`, non-empty `highlights`, non-empty `tags`, and a `links` array. Each link has a visible `label` and an HTTPS or root-relative `url`.
+Edit the JSON in GitHub on a branch, check the preview, and merge to publish. Keep the filename of an existing project to preserve its deep link.
 
-Every experience JSON file requires `title`, `company`, `type`, `startDate`, `location`, `accentColor`, `emoji`, `summary`, non-empty `highlights`, and non-empty `tags`. `endDate` is optional and renders as `Present` when empty.
+- A project requires `title`, `date` as `YYYY-MM-DD`, `category`, `summary`, non-empty `highlights` and `tags`, and a `links` list. Each link has a label and an HTTPS or site-relative URL.
+- An experience requires `title`, `company`, `type`, `location`, `startDate` as `YYYY-MM-DD`, `summary`, and non-empty `highlights` and `tags`. `endDate` is optional.
+- Edit education and public profile links in `src/content/profile.js`. Keep the public CV at `/Cem-Sarp-Takim-CV.pdf` and check that the former `/Cem-Sarp-Takim.pdf` redirects there. Verify the public PDF contains only the web contact link, including in extracted text and embedded links. Older Git revisions can still contain the previous public PDFs.
+- Put public reports in `public/reports/`. Keep third-party project pages as links rather than embedding them.
 
-`npm run validate:content` is the schema gate. It runs before every production build and reports malformed dates, colors, links, lists, or duplicate IDs. Use `npm test` for the validator, sorting/date, and OAuth boundary checks.
+## Build and release checklist
 
-## Editing Content
+1. Run `npm ci`, `npm test`, and `npm run build`. The build validates content before Vite emits `dist/`.
+2. Verify a protected Vercel preview on desktop and mobile. Open and refresh every route, open project anchors from Home, and verify both CV URLs and the PURE report. Mock Formspree acceptance and failure to check confirmation, focus, and draft preservation.
+3. Check the CSP in report-only mode before enforcing policy changes. The same HTML shell supports client-side navigation to Contact, so the shell permits Formspree for connections and form submissions. The app loads its scripts, styles and imagery locally. Verify analytics scripts and asset requests with enforcement on.
+4. Verify unknown paths and the retired admin and OAuth URLs return HTTP 404 with the custom error page. Verify the release serves the intended CSP, frame denial, MIME protection, referrer and permissions policies. Confirm HTTPS and the HSTS header at the production domain.
+5. After production cutover, revoke the dedicated GitHub OAuth grant in your GitHub account and remove `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` from the Vercel project. Keep protection on historical generated deployment URLs. The retired CMS should also disappear from public routing.
+6. To roll back content or UI, revert the responsible commit and redeploy. Keep the admin retirement in any rollback commit.
 
-Open `https://cemsarptakim.com/admin` and sign in with GitHub account `CemSarp`. Create or edit an entry in the corresponding Decap collection and save it. Decap commits the JSON file directly to `main`; Vercel then builds and publishes the site. New entries automatically reach the public page and chatbot.
-
-The CMS intentionally has no media upload flow. Use an HTTPS URL for an external asset or a root-relative path for a file already in `public/`. The existing PURE report is `/reports/pure-csr-report.pdf`.
-
-If the CMS is unavailable, edit or add the JSON file through GitHub, run `npm run build`, and merge the commit to `main`. To undo a content change, revert its Git commit; no database recovery is needed.
-
-## OAuth and Deployment Setup
-
-Create a GitHub OAuth App with:
-
-- Homepage URL: `https://cemsarptakim.com`
-- Authorization callback URL: `https://cemsarptakim.com/api/callback`
-
-Add the app credentials to the Vercel Production environment as `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET`. Never add either value to this repository.
-
-`api/auth.js` starts OAuth and creates a short-lived, HttpOnly state cookie. `api/callback.js` validates that state, exchanges the authorization code server-side, verifies the GitHub login is exactly `CemSarp`, and completes Decap’s popup handshake. The access token is never persisted by the site.
-
-The admin is intentionally absent from the public navigation. Its static shell pins Decap CMS to version 3.15.1; future upgrades should be tested with `npm test` and `npm run build` before changing that version.
-
-## Verification Commands
-
-```bash
-npm test
-npm run validate:content
-npm run build
-```
-
-After configuring Vercel credentials, test the live admin by editing one entry, confirming the GitHub commit lands on `main`, waiting for the Vercel deployment, and checking the public page plus the chatbot response.
+Git history records the previous admin architecture on `main` at `b24ae17`.
