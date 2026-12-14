@@ -59,8 +59,10 @@ export default function Contact() {
 
         <aside className="contact-links" aria-labelledby="profiles">
           <h2 id="profiles">Profiles</h2>
-          <a className="text-link" href={profile.linkedin}><Linkedin size={16} aria-hidden="true" /> LinkedIn</a>
-          <a className="text-link" href={profile.github}><Github size={16} aria-hidden="true" /> GitHub</a>
+          <div>
+            <a className="text-link" href={profile.linkedin}><Linkedin size={16} aria-hidden="true" /> LinkedIn</a>
+            <a className="text-link" href={profile.github}><Github size={16} aria-hidden="true" /> GitHub</a>
+          </div>
         </aside>
       </div>
     </div>

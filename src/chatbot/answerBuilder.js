@@ -1,5 +1,5 @@
 import { getExactFactAnswer } from './exactFacts'
-import { retrieveRelevantContext } from './retrieval'
+import { findNamedPortfolioEntries, retrieveRelevantContext } from './retrieval'
 import { buildExperienceAnswer, buildProjectAnswer } from './answerFormatters.js'
 
 function normalize(text) {
@@ -23,9 +23,35 @@ function buildLowConfidenceAnswer() {
     }
 }
 
+function formatRecord(record) {
+    if (record.type === 'project') return buildProjectAnswer([record])
+    if (record.type === 'experience') return buildExperienceAnswer([record])
+    return record.answer
+}
+
+export async function selectPortfolioAnswer(question, select) {
+    const candidates = retrieveRelevantContext(question, 12)
+        .filter(({ score, type }) => score >= 17 && (type === 'project' || type === 'experience'))
+        .slice(0, 6)
+    if (!candidates.length) return null
+
+    const index = await select(candidates)
+    return Number.isInteger(index) && candidates[index] ? formatRecord(candidates[index]) : null
+}
+
 export function buildAnswer(question) {
     const exact = getExactFactAnswer(question)
-    if (exact) return exact
+    if (exact) return { ...exact, grounded: true }
+
+    const named = findNamedPortfolioEntries(question)
+    if (named.length) {
+        return {
+            answer: named.map(formatRecord).join('\n\n'),
+            confidence: 1,
+            grounded: true,
+            sources: named.map(({ title }) => title),
+        }
+    }
 
     const q = normalize(question)
     const context = retrieveRelevantContext(question, 4)

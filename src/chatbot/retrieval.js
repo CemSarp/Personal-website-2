@@ -53,7 +53,6 @@ function detectIntent(question) {
 }
 
 function scoreEntry(question, entry) {
-    const q = normalize(question)
     const questionTokens = tokenize(question).filter((token) => !STOP_WORDS.has(token))
     const questionTokensSet = new Set(questionTokens)
     const entryTokens = new Set(tokenize(entry.text))
@@ -106,4 +105,12 @@ export function retrieveRelevantContext(question, limit = 4) {
         .filter((entry) => entry.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, limit)
+}
+
+export function findNamedPortfolioEntries(question) {
+    const phrase = (value) => ` ${normalize(value).replace(/[./-]/g, ' ').replace(/\s+/g, ' ').trim()} `
+    const query = phrase(question)
+    return KNOWLEDGE_BASE.filter(({ names }) => names?.some((name) =>
+        query.includes(phrase(name))
+    ))
 }

@@ -17,17 +17,27 @@ self.onmessage = async ({ data }) => {
     }
 
     const result = await engine.chat.completions.create({
-      max_tokens: 160,
-      temperature: 0.15,
+      max_tokens: 24,
+      temperature: 0,
+      response_format: {
+        type: 'json_object',
+        schema: JSON.stringify({
+          type: 'object',
+          properties: { record: { type: 'integer', enum: [-1, ...data.records.map((_, index) => index)] } },
+          required: ['record'],
+          additionalProperties: false,
+        }),
+      },
       messages: [
         {
           role: 'system',
-          content: 'Answer questions about Cem Sarp Takım using only the portfolio facts supplied below. Do not add claims, dates, scores or credentials that are missing. If the facts do not answer the question, say so. Answer in one short paragraph.\n\n' + data.facts,
+          content: 'Choose the one portfolio record that directly answers the question. Use record -1 if no record matches or the question needs a list. Return the record number as JSON. Records:\n' + data.records.map((record, index) => `${index}: ${record}`).join('\n'),
         },
         { role: 'user', content: data.question },
       ],
     })
-    self.postMessage({ result: result.choices[0]?.message.content?.trim() })
+    const content = result.choices[0]?.message.content
+    self.postMessage({ result: content ? JSON.parse(content).record : -1 })
   } catch (error) {
     self.postMessage({ error: error.message })
   }

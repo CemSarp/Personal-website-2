@@ -1,6 +1,7 @@
 import { ArrowDownToLine, ArrowRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import portrait from '../assets/profile2.jpeg'
+import ProjectCover from '../components/ProjectCover.jsx'
 import { experiences, featuredProjects } from '../content/index.js'
 import { education, profile } from '../content/profile.js'
 
@@ -31,16 +32,16 @@ export default function Home() {
           <h2 id="selected-work">Selected work</h2>
           <Link className="text-link" to="/projects">All projects <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
-        <ul className="featured-list">
+        <ul className="home-project-grid">
           {featuredProjects.map((project) => (
             <li key={project.id}>
-              <Link className="featured-project" to={`/projects#${project.id}`}>
-                <span className="metadata feature-category">{project.category}</span>
-                <div className="feature-copy">
-                  <h3>{project.title}</h3>
-                  <p>{project.summary}</p>
+              <Link className="project-card project-card-link" to={`/projects#${project.id}`}>
+                <ProjectCover project={project} />
+                <div className="project-card-body">
+                  <p className="metadata project-meta">{project.category}</p>
+                  <h3>{project.title} <ArrowRight size={17} aria-hidden="true" /></h3>
+                  <p className="project-summary">{project.summary}</p>
                 </div>
-                <ArrowRight className="feature-arrow" size={20} aria-hidden="true" />
               </Link>
             </li>
           ))}

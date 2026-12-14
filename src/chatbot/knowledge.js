@@ -198,6 +198,7 @@ export function buildKnowledgeBase() {
             text: `${item.company}. ${item.title}. ${item.summary} ${item.highlights.join(' ')} Technologies: ${item.tags.join(', ')}.`,
             answer: `${item.company}: ${item.title}. ${item.summary}`,
             company: item.company,
+            names: [item.company, item.company.split(' (')[0]],
             role: item.title,
             highlights: item.highlights,
             technologies: item.tags,
@@ -255,6 +256,7 @@ export function buildKnowledgeBase() {
             highlights,
             tags,
             linkedTechProjects,
+            names: [project.title, project.title.replace(/ Task \d+$/i, '')],
             keywords: cleanKeywords([
                 'project',
                 'projects',

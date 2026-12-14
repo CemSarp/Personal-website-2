@@ -8,12 +8,32 @@ const suggestions = [
   'Where did he intern?',
 ]
 
+const preferenceKey = 'portfolio-local-ai'
+
+function shouldPreload() {
+  if (!navigator.gpu || navigator.connection?.saveData) return false
+  try {
+    return localStorage.getItem(preferenceKey) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+function rememberPreference(enabled) {
+  try {
+    localStorage.setItem(preferenceKey, enabled ? 'on' : 'off')
+  } catch {
+    // The current session still works when browser storage is unavailable.
+  }
+}
+
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [exchanges, setExchanges] = useState([])
   const [waiting, setWaiting] = useState(false)
-  const [modelState, setModelState] = useState('off')
+  const [enabled, setEnabled] = useState(shouldPreload)
+  const [modelState, setModelState] = useState(enabled ? 'scheduled' : 'off')
   const [progress, setProgress] = useState(0)
   const model = useRef(null)
   const launcher = useRef(null)
@@ -28,32 +48,68 @@ export default function ChatWidget() {
     if (history.current) history.current.scrollTop = history.current.scrollHeight
   }, [exchanges, open])
 
-  useEffect(() => () => model.current?.dispose(), [])
+  useEffect(() => {
+    if (!enabled) return
+
+    const controller = new AbortController()
+    const { signal } = controller
+    let cancelIdle = () => {}
+
+    async function prepare() {
+      setModelState('loading')
+      setProgress(0)
+      try {
+        const { loadLocalModel } = await import('./localModel.js')
+        if (signal.aborted) return
+        const loaded = await loadLocalModel(setProgress, signal)
+        if (signal.aborted) {
+          loaded.dispose()
+          return
+        }
+        model.current = loaded
+        setModelState('ready')
+      } catch {
+        if (!signal.aborted) {
+          setModelState('failed')
+          setEnabled(false)
+        }
+      }
+    }
+
+    function schedule() {
+      if (window.requestIdleCallback) {
+        const idle = window.requestIdleCallback(prepare, { timeout: 1500 })
+        cancelIdle = () => window.cancelIdleCallback(idle)
+      } else {
+        const timer = window.setTimeout(prepare, 500)
+        cancelIdle = () => window.clearTimeout(timer)
+      }
+    }
+
+    if (document.readyState === 'complete') schedule()
+    else window.addEventListener('load', schedule, { once: true })
+
+    return () => {
+      window.removeEventListener('load', schedule)
+      cancelIdle()
+      controller.abort()
+      model.current?.dispose()
+      model.current = null
+    }
+  }, [enabled])
 
   function close() {
     setOpen(false)
     launcher.current?.focus({ preventScroll: true })
   }
 
-  async function enableModel() {
-    setProgress(0)
-    setModelState('loading')
-    try {
-      const { loadLocalModel } = await import('./localModel.js')
-      model.current = await loadLocalModel(setProgress)
-      setModelState('ready')
-    } catch {
-      setModelState('failed')
-    }
+  function toggleModel() {
+    setModelState(enabled ? 'off' : 'scheduled')
+    rememberPreference(!enabled)
+    setEnabled(!enabled)
   }
 
-  function stopModel() {
-    model.current?.dispose()
-    model.current = null
-    setModelState('off')
-  }
-
-  async function ask(rawQuestion) {
+  async function ask(rawQuestion, suggested = false) {
     const question = rawQuestion.trim()
     if (!question || waiting) return
 
@@ -61,13 +117,13 @@ export default function ChatWidget() {
     const fallback = buildAnswer(question)
     let answer = fallback.answer
 
-    if (model.current) {
+    if (model.current && !fallback.grounded && !suggested) {
       setWaiting(true)
       try {
-        answer = await model.current.answer(question, fallback)
+        answer = (await model.current.answer(question)) ?? fallback.answer
       } catch {
-        stopModel()
         setModelState('failed')
+        setEnabled(false)
       } finally {
         setWaiting(false)
       }
@@ -75,12 +131,20 @@ export default function ChatWidget() {
     setExchanges((previous) => [...previous, { question, answer }])
   }
 
+  const status = {
+    scheduled: 'AI queued',
+    loading: `Loading AI · ${Math.round(progress * 100)}%`,
+    ready: 'Local AI ready',
+    failed: 'Local AI unavailable',
+    off: 'Local AI off',
+  }[modelState]
+
   return (
     <div className="portfolio-qa" onKeyDown={(event) => {
       if (event.key === 'Escape' && open) close()
     }}>
       <button ref={launcher} className="button button-primary qa-launcher" type="button"
-        aria-expanded={open} aria-controls="portfolio-qa-panel" onClick={() => open ? close() : setOpen(true)}>
+        aria-expanded={open} aria-controls={open ? 'portfolio-qa-panel' : undefined} onClick={() => open ? close() : setOpen(true)}>
         {open ? <X size={19} aria-hidden="true" /> : <MessageCircle size={19} aria-hidden="true" />}
         Portfolio Q&amp;A
       </button>
@@ -93,36 +157,13 @@ export default function ChatWidget() {
             </button>
           </header>
           <div className="qa-content">
-            <div className="qa-mode">
-              {modelState === 'ready' ? (
-                <>
-                  <p>On-device AI is ready. Your questions stay in this browser.</p>
-                  <button className="button button-quiet" type="button" disabled={waiting} onClick={stopModel}>Turn off local AI</button>
-                </>
-              ) : modelState === 'loading' ? (
-                <div role="status">
-                  <p>Loading the on-device model…</p>
-                  <progress aria-label="On-device model loading" value={progress} max={1} />
-                </div>
-              ) : (
-                <>
-                  {modelState === 'failed' && <p role="status">Local AI is unavailable. You can still ask about the portfolio.</p>}
-                  {navigator.gpu ? (
-                    <>
-                      <p>Optional on-device AI · about 210 MB for the first download.</p>
-                      <button className="button button-quiet" type="button" onClick={enableModel}>
-                        {modelState === 'failed' ? 'Retry local AI' : 'Enable local AI'}
-                      </button>
-                    </>
-                  ) : <p>Ask about my projects, education, or experience.</p>}
-                </>
-              )}
-            </div>
-            <div className="qa-suggestions">
-              {suggestions.map((question) => (
-                <button className="button button-quiet" type="button" key={question} disabled={waiting} onClick={() => ask(question)}>{question}</button>
-              ))}
-            </div>
+            {exchanges.length === 0 && (
+              <div className="qa-suggestions">
+                {suggestions.map((question) => (
+                  <button className="button button-quiet" type="button" key={question} disabled={waiting} onClick={() => ask(question, true)}>{question}</button>
+                ))}
+              </div>
+            )}
             <div role="log" aria-label="Portfolio answers" className="qa-results" ref={history}>
               {exchanges.map(({ question, answer }, index) => (
                 <div className="qa-exchange" key={index}>
@@ -131,7 +172,7 @@ export default function ChatWidget() {
                 </div>
               ))}
             </div>
-            {waiting && <p className="qa-status" role="status">Writing an answer…</p>}
+            {waiting && <p className="qa-status" role="status">Finding a matching portfolio record…</p>}
             <form className="qa-form" onSubmit={(event) => { event.preventDefault(); ask(input) }}>
               <label htmlFor="portfolio-question">Your question</label>
               <div>
@@ -141,6 +182,14 @@ export default function ChatWidget() {
                 </button>
               </div>
             </form>
+            {navigator.gpu && (
+              <footer className="qa-mode">
+                <span title="Runs on this device. The first model download is about 210 MB.">{status}</span>
+                <button type="button" disabled={waiting} onClick={toggleModel}>
+                  {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
+                </button>
+              </footer>
+            )}
           </div>
         </section>
       )}

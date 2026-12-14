@@ -1,14 +1,16 @@
-import { retrieveRelevantContext } from './retrieval.js'
+import { selectPortfolioAnswer } from './answerBuilder.js'
 
-function send(worker, message, milliseconds, onProgress) {
+function send(worker, message, milliseconds, onProgress, signal) {
   return new Promise((resolve, reject) => {
     function settle(callback, value) {
       clearTimeout(timeout)
+      signal?.removeEventListener('abort', abort)
       worker.onmessage = null
       worker.onerror = null
       callback(value)
     }
 
+    const abort = () => settle(reject, signal.reason)
     const timeout = setTimeout(() => settle(reject, new Error('The local model took too long.')), milliseconds)
     worker.onmessage = ({ data }) => {
       if (data.progress !== undefined) onProgress?.(data.progress)
@@ -16,26 +18,24 @@ function send(worker, message, milliseconds, onProgress) {
       else settle(resolve, data.result)
     }
     worker.onerror = (event) => settle(reject, new Error(event.message))
+    if (signal?.aborted) return abort()
+    signal?.addEventListener('abort', abort, { once: true })
     worker.postMessage(message)
   })
 }
 
-export async function loadLocalModel(onProgress) {
+export async function loadLocalModel(onProgress, signal) {
   const worker = new Worker(new URL('./model.worker.js', import.meta.url), { type: 'module' })
   try {
-    await send(worker, { type: 'load' }, 120_000, onProgress)
+    await send(worker, { type: 'load' }, 120_000, onProgress, signal)
 
     return {
-      async answer(question, fallback) {
-        const facts = retrieveRelevantContext(question, 4)
-          .filter(({ score }) => score >= 17)
-          .map(({ title, text }) => `${title}: ${text}`)
-
-        if (fallback.confidence >= 0.35) facts.unshift(fallback.answer)
-        if (!facts.length) return fallback.answer
-
-        const answer = await send(worker, { type: 'answer', question, facts: facts.join('\n').slice(0, 3200) }, 30_000)
-        return answer || fallback.answer
+      answer(question) {
+        return selectPortfolioAnswer(question, (records) => send(worker, {
+          type: 'select',
+          question,
+          records: records.map(({ text }) => text.slice(0, 260)),
+        }, 15_000))
       },
       dispose() { worker.terminate() },
     }
