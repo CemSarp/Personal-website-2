@@ -1,5 +1,9 @@
 export const EVALUATION_SET = [
     {
+        question: 'What is Cem studying?',
+        mustInclude: ['Artificial Intelligence', 'University of Edinburgh', 'September 2027'],
+    },
+    {
         question: 'Where did he complete his undergraduate degree?',
         mustInclude: ['Sabancı University', 'June 2026'],
     },

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { Analytics } from '@vercel/analytics/react'
 
@@ -26,6 +26,7 @@ function NotFound() {
 
 export default function App() {
   const { pathname, hash } = useLocation()
+  const navigation = useNavigationType()
   const page = pathname.replace(/\/$/, '')
   const title = page ? titles[page] ?? 'Page not found' : null
 
@@ -36,13 +37,14 @@ export default function App() {
   useEffect(() => {
     if (!hash) {
       window.scrollTo(0, 0)
+      if (navigation === 'PUSH') document.getElementById('main-content')?.focus({ preventScroll: true })
       return
     }
 
     const target = document.getElementById(hash.slice(1))
     target?.scrollIntoView()
     target?.focus({ preventScroll: true })
-  }, [pathname, hash])
+  }, [pathname, hash, navigation])
 
   return (
     <>

@@ -18,7 +18,7 @@ export default function Home() {
           <p className="lede">I build and evaluate machine learning models, and develop software for the people who use them.</p>
           <div className="actions">
             <Link className="button button-primary" to="/projects">View projects <ArrowRight size={17} aria-hidden="true" /></Link>
-            <a className="button button-quiet" href={profile.cv}>Download CV <ArrowDownToLine size={16} aria-hidden="true" /></a>
+            <a className="button button-quiet" href={profile.cv} download>Download CV <ArrowDownToLine size={16} aria-hidden="true" /></a>
           </div>
         </div>
         <img className="hero-portrait" src={portrait} alt="Cem Sarp Takım" width="675" height="900" />

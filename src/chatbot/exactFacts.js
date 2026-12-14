@@ -90,7 +90,7 @@ export function getExactFactAnswer(question) {
         }
     }
 
-    if (/\b(major|msc|master|masters|edinburgh|graduate degree|postgraduate|what does he study|what is he studying|field of study|department|university|college|graduate|graduation)\b/.test(q) && !/\b(high school|school project|university project)\b/.test(q)) {
+    if (/\b(major|msc|master|masters|edinburgh|graduate degree|postgraduate|what does he study|studying|field of study|department|university|college|graduate|graduation)\b/.test(q) && !/\b(high school|school project|university project)\b/.test(q)) {
         return {
             answer: `He is studying for an ${masters.degree} at the ${masters.university}, with expected completion in ${masters.expected}.`,
             confidence: 1,

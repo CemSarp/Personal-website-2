@@ -41,3 +41,7 @@ Edit the JSON in GitHub on a branch, check the preview, and merge to publish. Ke
 6. To roll back content or UI, revert the responsible commit and redeploy. Keep the admin retirement in any rollback commit.
 
 Git history records the previous admin architecture on `main` at `b24ae17`.
+
+### Production header baseline
+
+On December 14, 2026, an uncached browser navigation to the existing production homepage returned `Strict-Transport-Security: max-age=63072000` and `Access-Control-Allow-Origin: *`. The latter was present on a Vercel-served static HTML response. The production repository configuration had no CORS rule and Vercel listed no project-level transform rules.

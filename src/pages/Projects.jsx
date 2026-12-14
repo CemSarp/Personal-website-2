@@ -25,7 +25,7 @@ export default function Projects() {
               {project.links.length > 0 && (
                 <div className="record-links">
                   {project.links.map(({ label, url }) => (
-                    <a className="text-link" href={url} key={url}>
+                    <a className="text-link" href={url} key={url} aria-label={`${label} for ${project.title}`}>
                       {label} <ArrowUpRight size={15} aria-hidden="true" />
                     </a>
                   ))}

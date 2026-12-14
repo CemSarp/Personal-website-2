@@ -40,7 +40,7 @@ function validateCommon(entry, label, errors, fields) {
     requireText(entry, field, label, errors)
   }
 
-  if (entry.accentColor !== undefined && !COLOR_PATTERN.test(entry.accentColor)) {
+  if (entry.accentColor !== undefined && (typeof entry.accentColor !== 'string' || !COLOR_PATTERN.test(entry.accentColor))) {
     errors.push(`${label}.accentColor must be a 6-digit hex color`)
   }
 
