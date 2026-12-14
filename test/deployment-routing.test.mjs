@@ -24,7 +24,7 @@ test('the legacy CV URL redirects to the single public copy', () => {
 })
 
 test('Vercel enforces a same-origin resource policy and the browser hardening headers', () => {
-  const headers = Object.fromEntries(config.headers.flatMap((rule) => rule.headers)
+  const headers = Object.fromEntries(config.headers.slice(0, 2).flatMap((rule) => rule.headers)
     .map(({ key, value }) => [key.toLowerCase(), value]))
   const policy = headers['content-security-policy']
   assert.match(policy, /script-src 'self'/)
@@ -36,4 +36,20 @@ test('Vercel enforces a same-origin resource policy and the browser hardening he
   assert.equal(headers['x-content-type-options'], 'nosniff')
   assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin')
   assert.equal(headers['permissions-policy'], 'camera=(), microphone=(), geolocation=()')
+})
+
+test('allows local model assets only in the dedicated worker', () => {
+  const [, site, worker] = config.headers
+  const sitePolicy = site.headers.find(({ key }) => key === 'Content-Security-Policy').value
+  const workerPolicy = worker.headers.find(({ key }) => key === 'Content-Security-Policy').value
+  assert.match(sitePolicy, /worker-src 'self'/)
+  assert.doesNotMatch(sitePolicy, /wasm-unsafe-eval|huggingface|githubusercontent/)
+  const previewMatch = new RegExp(`^${site.source}$`)
+  assert.ok(previewMatch.test('/'))
+  assert.ok(previewMatch.test('/contact'))
+  assert.ok(!previewMatch.test('/assets/portfolio-model-worker-example.js'))
+  assert.equal(worker.source, '/assets/portfolio-model-worker-:hash.js')
+  assert.match(workerPolicy, /'wasm-unsafe-eval'/)
+  assert.match(workerPolicy, /https:\/\/huggingface\.co/)
+  assert.equal(config.functions['api/portfolio-tools.js'].includeFiles, 'src/content/**/*.json')
 })

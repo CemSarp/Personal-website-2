@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   color: #edf0f2;
-  background: #15181c;
+  background: #121a2a;
   font: 1rem/1.6 system-ui, sans-serif;
 }
 
@@ -22,11 +22,11 @@ h1 {
 }
 
 a {
-  color: #a8c8e8;
+  color: #8cdbc9;
   text-underline-offset: .25em;
 }
 
 a:focus-visible {
-  outline: 2px solid #a8c8e8;
+  outline: 2px solid #8cdbc9;
   outline-offset: 5px;
 }

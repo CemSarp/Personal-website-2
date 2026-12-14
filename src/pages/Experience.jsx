@@ -1,6 +1,12 @@
 import { experiences } from '../content/index.js'
 import { formatMonthRange } from '../content/utils.js'
 
+const logos = {
+  'aselsan-image-processing': '/logos/aselsan.png',
+  'ias-erp-consultancy': '/logos/ias.png',
+  'bnt-pro-network-systems': '/logos/bnt-pro.png',
+}
+
 export default function Experience() {
   return (
     <div className="site-container interior">
@@ -11,9 +17,12 @@ export default function Experience() {
       <div className="record-list">
         {experiences.map((item) => (
           <article className="record" key={item.id}>
-            <div className="record-meta metadata">
-              <span>{formatMonthRange(item.startDate, item.endDate)}</span>
-              <span>{item.location}</span>
+            <div className="affiliation-meta metadata">
+              {logos[item.id] && <img className="affiliation-logo" src={logos[item.id]} alt="" width="128" height="58" />}
+              <div className="record-meta">
+                <span>{formatMonthRange(item.startDate, item.endDate)}</span>
+                <span>{item.location}</span>
+              </div>
             </div>
             <div>
               <h2>{item.company}</h2>

@@ -21,7 +21,9 @@ export default function Home() {
             <a className="button button-quiet" href={profile.cv} download>Download CV <ArrowDownToLine size={16} aria-hidden="true" /></a>
           </div>
         </div>
-        <img className="hero-portrait" src={portrait} alt="Cem Sarp Takım" width="675" height="900" />
+        <div className="portrait-frame">
+          <img className="hero-portrait" src={portrait} alt="Cem Sarp Takım" width="675" height="900" />
+        </div>
       </section>
 
       <section className="home-work" aria-labelledby="selected-work">
