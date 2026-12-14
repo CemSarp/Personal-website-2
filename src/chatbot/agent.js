@@ -6,7 +6,7 @@ import activities from './extracurriculars.json'
 import { callPortfolioTool, portfolioTools } from './tools.js'
 import { findNamedPortfolioEntries, normalize } from './retrieval.js'
 import { STOP_WORDS } from './knowledge.js'
-import { buildAnswer } from './answerBuilder.js'
+import { buildAnswer, buildLowConfidenceAnswer } from './answerBuilder.js'
 
 const collections = { projects, experiences }
 
@@ -87,16 +87,16 @@ function terms(text) {
     .map(token => token.replace(/([a-z]{3,})ies$/, '$1y').replace(/([a-z]{3,}[^isu])s$/, '$1')))
 }
 
-function rankEvidence(question, previousTopic, fallback) {
+function rankEvidence(question, fallback) {
   const named = new Set(findNamedPortfolioEntries(question).map(({ id }) => id))
   const query = terms(question)
-  const isFollowUp = !named.size && /\b(it|that|there|they|the score)\b/.test(normalize(question))
+  const comparison = /\b(compare|versus|both)\b/.test(normalize(question))
   const ranked = archive.map(record => {
     const words = terms(record.answer + ' ' + (aliases[record.id] ?? ''))
     const label = terms(record.links[0]?.label || '')
     const score = [...query].reduce((sum, word) => sum + (label.has(word) ? 3 : words.has(word) ? 1 : 0), 0)
-    return { ...record, score: score + (named.has(record.id) ? 12 : 0) + (isFollowUp && record.topic && record.topic === previousTopic ? 6 : 0) }
-  }).filter(record => record.score > 0).sort((a, b) => b.score - a.score)
+    return { ...record, score: score + (named.has(record.id) ? 12 : 0) }
+  }).filter(record => record.score >= (query.size > 2 && !comparison ? 2 : 1)).sort((a, b) => b.score - a.score)
 
   const reference = fallback?.links?.[0]?.url
   if (fallback?.grounded && !fallback.blocked) {
@@ -110,19 +110,21 @@ function rankEvidence(question, previousTopic, fallback) {
   return ranked
 }
 
-export async function answerWithPortfolioAgent(question, previousTopic, infer, fallback) {
+export async function answerWithPortfolioAgent(question, previousTopic, infer, fallback = buildAnswer(question, previousTopic)) {
+  if (fallback.blocked || fallback.linkRequest) return null
   const clauses = question.split(/(?:,\s*|\s+)and\s+(?=(?:what|which|where|when|how|did|does|can)\b)/i)
   if (clauses.length === 2) {
     const results = []
-    let aiUsed = false
+    let handled = false
     for (const clause of clauses) {
       const verified = buildAnswer(clause, previousTopic)
-      const response = verified.blocked ? null : await answerQuestion(clause, previousTopic, infer, verified)
-      aiUsed ||= Boolean(response)
+      const response = verified.blocked || verified.linkRequest ? null : await answerQuestion(clause, previousTopic, infer, verified)
+      handled ||= Boolean(response)
       results.push(response ?? verified)
     }
-    if (!aiUsed) return null
+    if (!handled) return null
     return {
+      usedModel: results.some(result => result.usedModel),
       answer: results.map(({ answer }) => answer).join('\n\n'),
       links: [...new Map(results.flatMap(({ links = [] }) => links).map(link => [link.url, link])).values()],
     }
@@ -131,18 +133,20 @@ export async function answerWithPortfolioAgent(question, previousTopic, infer, f
 }
 
 async function answerQuestion(question, previousTopic, infer, fallback) {
-  const ranked = rankEvidence(question, previousTopic, fallback)
+  const ranked = rankEvidence(question, fallback)
+  const context = fallback.usesPreviousTopic ? previousTopic : undefined
+  const abstention = fallback.grounded ? null : buildLowConfidenceAnswer()
   if (!ranked.length) return null
   const compound = /\b(?:and|versus|compare|both)\b/.test(normalize(question))
   const verified = ranked[0].id === 'verified_fact'
   const named = new Set(findNamedPortfolioEntries(question).map(({ id }) => id))
-  const suitable = verified && !compound
+  const suitable = verified && (!compound || fallback.usesPreviousTopic)
     ? ranked.slice(0, 1)
     : ranked.filter(record => record.score >= Math.max(1, Math.min(3, ranked[0].score - 1))).slice(0, 8)
   const toolOptions = Object.fromEntries([...new Set(suitable.map(({ tool }) => tool))].map(tool => [
     tool, `${agentTools[tool]} Evidence: ${suitable.filter(record => record.tool === tool).map(({ id }) => id).join(', ')}.`,
   ]))
-  const choices = await infer('plan', { question, previousTopic, tools: toolOptions })
+  const choices = await infer('plan', { question, ...(context && { previousTopic: context }), tools: toolOptions })
   if (!Array.isArray(choices)) return null
   const tools = [...new Set(choices)].filter(choice => typeof choice === 'string' && Object.hasOwn(toolOptions, choice)).slice(0, 2)
   const requiredTools = suitable.filter(({ id }) => named.has(id)).map(({ tool }) => tool)
@@ -150,16 +154,18 @@ async function answerQuestion(question, previousTopic, infer, fallback) {
   const dispatched = new Set(dispatchedTools.flatMap(tool => collectEvidence(tool).map(({ id }) => id)))
   const records = suitable.filter(({ id, tool }) => dispatched.has(id) ||
     (id === 'verified_fact' && dispatchedTools.includes(tool)))
-  if (!records.length) return null
+  if (!records.length) return choices.length === 0 ? abstention : null
   const selected = await infer('evidence', {
-    question, previousTopic, records: records.map(({ id, answer }) => ({ id, text: answer.slice(0, 420) })),
+    question, ...(context && { previousTopic: context }),
+    records: records.map(({ id, answer }) => ({ id, text: answer.slice(0, 520) })),
   })
   if (!Array.isArray(selected)) return null
   const matches = records.filter(({ id }) => selected.includes(id))
   if (verified && !matches.some(({ id }) => id === 'verified_fact')) return null
-  if (!matches.length) return null
+  if (!matches.length) return selected.length === 0 ? abstention : null
   const used = matches.slice(0, compound || /\b(universities|degrees|projects|internships|languages)\b/.test(normalize(question)) ? 3 : 1)
   return {
+    usedModel: true,
     answer: used.map(({ answer }) => answer).join('\n\n'),
     links: [...new Map(used.flatMap(({ links }) => links).map(link => [link.url, link])).values()],
     topic: used.length === 1 ? used[0].topic : undefined,

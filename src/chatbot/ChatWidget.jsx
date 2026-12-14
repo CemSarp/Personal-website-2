@@ -118,16 +118,17 @@ export default function ChatWidget() {
     setInput('')
     const activeModel = model.current
     let usedModel = false
-    let result = buildAnswer(question, exchanges.at(-1)?.topic)
+    const previousTopic = exchanges.at(-1)?.topic
+    let result = buildAnswer(question, previousTopic)
 
-    if (activeModel && !result.blocked && !suggested) {
+    if (activeModel && !result.blocked && !result.linkRequest && !suggested) {
       responding.current = true
       setWaiting(true)
       try {
-        const selection = await activeModel.answer(question, exchanges.at(-1)?.topic, result)
+        const selection = await activeModel.answer(question, previousTopic, result)
         if (selection) {
           result = selection
-          usedModel = true
+          usedModel = selection.usedModel === true
         }
       } catch (error) {
         if (error.name !== 'AbortError' && model.current === activeModel) {
@@ -204,7 +205,7 @@ export default function ChatWidget() {
             </form>
             {navigator.gpu && (
               <footer className="qa-mode">
-                <span title="Local AI chooses tools and evidence for typed questions. First download is about 869 MB.">{status}</span>
+                <span title="Local AI chooses tools and evidence for typed questions. Model files are downloaded once and cached by the browser.">{status}</span>
                 <button type="button" onClick={toggleModel}>
                   {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
                 </button>

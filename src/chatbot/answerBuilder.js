@@ -1,8 +1,43 @@
 import { getExactFactAnswer } from './exactFacts'
 import { findNamedPortfolioEntries, getPortfolioEntry, normalize, retrieveRelevantContext } from './retrieval'
+import { STOP_WORDS } from './knowledge.js'
 import { buildExperienceAnswer, buildProjectAnswer } from './answerFormatters.js'
 
-const asksForLinks = /\b(link|links|source code|repository|repo|where .* (play|download|find))\b/
+const asksForRelease = /\b(releases?|download page|installer)\b/
+const asksForLinks = /\b(links?|source code|repositor(?:y|ies)|repo|where .* (play|download|find|get))\b/
+const asksForOverview = /^(?:what (?:else )?(?:does|did|can) (?:it|that|they) do|tell me (?:more )?about (?:it|that)|what else)$/
+const refersBack = /\b(it|its|that|they|their|there|the score)\b/
+const scopedDetail = /^(?:what|which|where|when|how|why|(?:is|are|does|do|can|did|has|could|would))\b/
+const detailAliases = [
+    [/\b(uncertainty|uncertainties|probabilistic)\b/g, 'risk'],
+    [/\b(sync|syncs|synchronization|synchronisation|synchronize|synchronise|synchronised)\b/g, 'synchronized'],
+    [/\b(optimise|optimize|optimised|optimized|optimization|optimisation)\b/g, 'tradeoff'],
+    [/\btrade offs?\b/g, 'tradeoff'],
+    [/\b(automobile|automobiles|vehicle|vehicles|cars)\b/g, 'car'],
+]
+const genericDetails = new Set('approach handle handles keep keeps support supports work works model application project app use used using let lets allow allows make makes get gets tell show explain please each other player players'.split(' '))
+
+function detailTerms(text) {
+    const normalized = detailAliases.reduce((query, [pattern, replacement]) => query.replace(pattern, replacement), ' ' + normalize(text) + ' ')
+    return [...new Set(normalized.trim().split(/ +/).filter(word => word && !STOP_WORDS.has(word) && !genericDetails.has(word))
+        .map(word => word.replace(/([a-z]{3,}[^isu])s$/, '$1')))]
+}
+
+function matchingDetail(record, question) {
+    const requested = detailTerms(question)
+    const passages = [...(record.highlights ?? []), record.answer]
+    const ranked = passages.map(text => {
+        const words = detailTerms(text)
+        return { text, score: requested.filter(word => words.includes(word)).length }
+    }).sort((a, b) => b.score - a.score)
+    return ranked[0]?.score ? ranked[0].text : undefined
+}
+
+function requestedLinks(record, question) {
+    if (asksForRelease.test(question)) return (record.links ?? []).filter(({ label, url }) =>
+        /\breleases?\b/i.test(label) || /\/releases(?:[/?#]|$)/i.test(url))
+    return record.links ?? []
+}
 const asksForMetrics = /\b(score|scores|scored|metric|metrics|results|how much .* (improve|reduce|save))\b/
 const followUps = [
     /^(?:what (?:was|were) the (?:scores?|metrics|results?|improvement|dates|models)|how much did (?:it|that|he|they) (?:improve|reduce|save))$/,
@@ -11,7 +46,7 @@ const followUps = [
     /^where (?:can i (?:play|download|find) (?:it|that)|is the (?:repo|source code)|s the (?:repo|source code))$/,
 ]
 
-function buildLowConfidenceAnswer() {
+export function buildLowConfidenceAnswer() {
     return {
         answer: "I don't know the answer to that. I can help with Cem's public education, internships, projects, skills, volunteering, and professional contact links.",
         confidence: 0.2,
@@ -20,8 +55,10 @@ function buildLowConfidenceAnswer() {
 }
 
 function formatRecord(record, question) {
-    if (asksForLinks.test(question) && record.links?.length) {
-        return `${record.title.replace('Project · ', '')}\n${record.links.map(({ label, url }) => `${label} ${url}`).join('\n')}`
+    if (asksForLinks.test(question) || asksForRelease.test(question)) {
+        const links = requestedLinks(record, question)
+        if (links.length) return `${record.title.replace('Project · ', '')}\n${links.map(({ label, url }) => `${label} ${url}`).join('\n')}`
+        return "I don't have a verified link for that request."
     }
     if (/\b(when|dates|what year|how long)\b/.test(question) && record.period) {
         return `${record.company} · ${record.period}. ${record.role}.`
@@ -49,15 +86,16 @@ function formatRecord(record, question) {
     return record.answer
 }
 
-function recordAnswer(records, question, confidence) {
+function recordAnswer(records, question, confidence, detail) {
     const topic = records.length === 1 && records[0].names ? records[0].id : undefined
     return {
-        answer: records.map((record) => formatRecord(record, question)).join('\n\n'),
+        answer: (detail ? [detail] : records.map((record) => formatRecord(record, question))).join('\n\n'),
         confidence,
         sources: records.map(({ title }) => title),
         topic,
-        links: records.flatMap(({ id, title, type, links }) => {
-            if (links?.length && asksForLinks.test(question)) return links
+        links: records.flatMap((record) => {
+            const { id, title, type } = record
+            if (asksForLinks.test(question) || asksForRelease.test(question)) return requestedLinks(record, question)
             if (type === 'project') return [{ label: title.replace('Project · ', ''), url: `/projects#${id.slice('project-'.length)}` }]
             if (type === 'experience') return [{ label: title.replace('Experience · ', ''), url: `/experience#${id.slice('experience-'.length)}` }]
             return []
@@ -73,38 +111,60 @@ export function buildAnswer(question, previousTopic) {
         /\b(ignore .*instructions|pretend|make up|invent|weather|election results|principal|chancellor|admissions|tuition|ceo|founder)\b/.test(q) ||
         /\b(did|does|has) (he|cem) (found|own|lead|run|sell|patent)\b/.test(q) ||
         (/\b(msc|master|masters|postgraduate)\b/.test(q) && /\b(gpa|grades|coursework|courses|classes|modules)\b/.test(q))
-    if (unsupported) return { ...buildLowConfidenceAnswer(), blocked: true }
+    if (unsupported || /^(?:please )?(?:(?:can|could|would) you )?(?:write|generate|translate|calculate|solve|build|draft|compose)\b/.test(q)) return { ...buildLowConfidenceAnswer(), blocked: true }
 
     const named = findNamedPortfolioEntries(question)
+    const previous = getPortfolioEntry(previousTopic)
+    const followUp = q.replace(/^(?:and|also|then) /, '')
+    const isContextual = !named.length && previous?.names && (
+        followUps.some(pattern => pattern.test(followUp)) ||
+        (scopedDetail.test(followUp) && refersBack.test(followUp))
+    )
+    const candidates = named.length ? named : isContextual ? [previous] : retrieveRelevantContext(question, 6)
+    // Match the proposed application against the record even when the project's name matches.
+    const application = q.match(/^(?:and )?(?:can|could|would|does|do|will|is|are)\b.*?\b(?:detect|diagnose|predict|identify|classify|flag|support|run|handle|work (?:on|with|for)|(?:used|use|designed|suitable) (?:for|to))\b (.+)/)
+    const handlesPlatform = /\b(android|ios|windows|linux|macos)\b/.test(q)
+    if (application && !(handlesPlatform && named.length) && !candidates.some(record => {
+        if (record.type !== 'project') return false
+        const terms = detailTerms(application[1])
+        const evidence = detailTerms(record.text)
+        return terms.length && terms.every(term => evidence.includes(term))
+    })) return { ...buildLowConfidenceAnswer(), blocked: true }
+
+    const exact = getExactFactAnswer(question)
+    if (exact && !named.length) return { ...exact, grounded: true }
+
+    if (isContextual) {
+        const explicitLink = asksForLinks.test(followUp) || asksForRelease.test(followUp)
+        const usesStandardAnswer = explicitLink || asksForOverview.test(followUp) || followUps.some(pattern => pattern.test(followUp))
+        const detail = usesStandardAnswer ? undefined : matchingDetail(previous, followUp)
+        if (!usesStandardAnswer && !detail) {
+            return { ...buildLowConfidenceAnswer(), blocked: true }
+        }
+        return { ...recordAnswer([previous], followUp, 1, detail), grounded: true, linkRequest: explicitLink, usesPreviousTopic: true }
+    }
+
     if (named.length) {
         const result = recordAnswer(named, q, 1)
         if (/\b(win|won|placement|ranked|first place)\b/.test(q)) {
             result.answer = `I don't have a verified competition placement.\n\n${result.answer}`
         }
-        return { ...result, grounded: true }
+        return { ...result, grounded: true, linkRequest: asksForLinks.test(q) || asksForRelease.test(q) }
     }
 
-    const exact = getExactFactAnswer(question)
-    if (exact) return { ...exact, grounded: true }
+    if (followUps.some(pattern => pattern.test(followUp))) return { ...buildLowConfidenceAnswer(), blocked: true }
 
-    const previous = getPortfolioEntry(previousTopic)
-    if (followUps.some((pattern) => pattern.test(q.replace(/^and /, '')))) {
-        if (!previous?.names) return buildLowConfidenceAnswer()
-        return { ...recordAnswer([previous], q, 1), grounded: true }
-    }
-
-    // A generic term cannot establish an unfamiliar entity or supply missing conversation context.
-    if (/^(write|generate|translate|calculate|solve|build|summarize)\b/.test(q) ||
-        /\b(intern|interned|work|worked|employed) (at|for)\b/.test(q) ||
+    // Generic definitions and unfamiliar employers require explicit portfolio evidence.
+    if (/\b(intern|interned|work|worked|employed) (at|for)\b/.test(q) ||
         (/^(what is (an? )?|explain )/.test(q) && !/\b(cem|his|he)\b/.test(q))) {
-        return buildLowConfidenceAnswer()
+        return { ...buildLowConfidenceAnswer(), blocked: true }
     }
 
-    const context = retrieveRelevantContext(question, 6)
-    const top = context[0]
+    const matches = candidates
+    const top = matches[0]
     if (!top) return buildLowConfidenceAnswer()
 
-    const related = context.filter(({ type, score }) => type === top.type && score === top.score)
+    const related = matches.filter(({ type, score }) => type === top.type && score === top.score)
     const records = ['project', 'experience', 'skills'].includes(top.type) ? related : [top]
     const result = recordAnswer(records, q, Math.min(1, top.score / 30))
     // Keep ambiguity visible when the fallback finds equally relevant records.
@@ -114,6 +174,9 @@ export function buildAnswer(question, previousTopic) {
             ...result,
             answer: `These are the closest records I found.\n\n${result.answer}`,
         }
+    }
+    if (top.type === 'project' && records.length === 1 && (asksForLinks.test(q) || asksForRelease.test(q))) {
+        return { ...result, grounded: true, linkRequest: true }
     }
     return result
 }

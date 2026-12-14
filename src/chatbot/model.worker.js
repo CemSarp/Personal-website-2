@@ -1,15 +1,12 @@
 import { CreateMLCEngine } from '@mlc-ai/web-llm'
 
-const modelId = 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC'
-const weights = `https://huggingface.co/mlc-ai/${modelId}/resolve/a822ee410075710c9673005eafa017b90136b85d/`
-const runtime = 'https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/b8abdcc3cf23f1ad9ad72c865377d246961ffdc4/web-llm-models/v0_2_87/base/Qwen2-1.5B-Instruct-q4f32_1_cs1k-webgpu.wasm'
+const modelId = 'Qwen3.5-0.8B-q4f32_1-MLC'
 let engine
 
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
       engine = await CreateMLCEngine(modelId, {
-        appConfig: { model_list: [{ model: weights, model_id: modelId, model_lib: runtime }] },
         initProgressCallback: ({ progress }) => self.postMessage({ progress }),
       }, { context_window_size: 2048 })
       self.postMessage({ result: true })
@@ -29,6 +26,7 @@ self.onmessage = async ({ data }) => {
     const result = await engine.chat.completions.create({
       max_tokens: 100,
       temperature: 0,
+      extra_body: { enable_thinking: false },
       response_format: {
         type: 'json_object',
         schema: JSON.stringify({
@@ -43,9 +41,11 @@ self.onmessage = async ({ data }) => {
         { role: 'user', content: data.previousTopic ? `Previous portfolio topic: ${data.previousTopic}\nQuestion: ${data.question}` : data.question },
       ],
     })
-    let ids = []
+    let ids = null
     try {
-      const response = JSON.parse(result.choices[0]?.message.content)
+      // WebLLM includes an empty thinking block in Qwen's response even with thinking disabled.
+      const content = result.choices[0]?.message.content?.replace(/^<think>\s*<\/think>\s*/, '')
+      const response = JSON.parse(content)
       ids = fields.map(key => response[key]).filter(id => id !== 'none')
     } catch {}
     self.postMessage({ result: ids })

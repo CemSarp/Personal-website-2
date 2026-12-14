@@ -179,3 +179,84 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
     await vite.close()
   }
 })
+
+test('scopes follow-ups to verified evidence and preserves direct release links and abstention', async () => {
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } })
+  try {
+    const { buildAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
+    const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    const unexpectedInference = () => assert.fail('Inference should not run for this question')
+    const release = 'https://github.com/CemSarp/ZoomTime/releases'
+
+    const call = buildAnswer('How big can a ZoomTime call get?')
+    assert.match(call.answer, /two to five/)
+    const features = buildAnswer('What else does it do?', call.topic)
+    assert.match(features.answer, /volume controls/)
+    assert.equal(features.topic, call.topic)
+    const linkQuestion = 'Is there a release link for it?'
+    const link = buildAnswer(linkQuestion, features.topic)
+    assert.deepEqual(link.links.map(({ url }) => url), [release])
+    assert.equal(await answerWithPortfolioAgent(linkQuestion, features.topic, unexpectedInference, link), null)
+    assert.deepEqual(buildAnswer('Where can I download ZoomTime releases?').links.map(({ url }) => url), [release])
+
+    const dashboard = buildAnswer('What did the factory dashboard optimize?', features.topic)
+    assert.equal(dashboard.topic, 'project-carbonopt-ai')
+    assert.match(dashboard.answer, /emissions/)
+    const campaign = buildAnswer('How long is a Label and Co campaign?', dashboard.topic)
+    assert.match(campaign.answer, /8-, 12- and 20-round/)
+    assert.equal(campaign.topic, 'project-label-and-co')
+
+    for (const [question, topic, expected] of [
+      ['And what about its approach to uncertainty?', dashboard.topic, /Monte Carlo.*risk/],
+      ['How did it handle uncertainty?', dashboard.topic, /Monte Carlo/],
+      ['And how does it keep players in sync?', campaign.topic, /Firestore.*session persistence/],
+      ['What does it use for synchronization?', campaign.topic, /Firestore/],
+    ]) {
+      assert.match(buildAnswer(question).answer, /^I don't know/, question)
+      const verified = buildAnswer(question, topic)
+      assert.match(verified.answer, expected, question)
+      assert.equal(verified.topic, topic)
+      const assisted = await answerWithPortfolioAgent(question, topic, (stage, input) => {
+        assert.equal(input.previousTopic, topic)
+        if (stage === 'plan') return ['get_projects']
+        assert.deepEqual(input.records.map(({ id }) => id), ['verified_fact'])
+        assert.match(input.records[0].text, expected)
+        return ['verified_fact']
+      }, verified)
+      assert.match(assisted.answer, expected)
+      assert.equal(assisted.usedModel, true)
+    }
+
+    for (const previous of [undefined, campaign.topic]) {
+      for (const question of [
+        'Can the water pump model detect engine faults in my car?',
+        'Could Pump It Up diagnose faults in a truck engine?',
+        'Can it detect engine faults in my car?',
+        'Write me a recipe for waffles.',
+        'Could you compose a new recipe for waffles?',
+        'What is the fastest planet?',
+      ]) {
+        const result = buildAnswer(question, previous)
+        assert.match(result.answer, /^I don't know/, question)
+        assert.equal(result.topic, undefined)
+        assert.deepEqual(result.links ?? [], [])
+        assert.equal(await answerWithPortfolioAgent(question, previous, unexpectedInference, result), null)
+      }
+    }
+
+    const pump = 'How were the water pump predictions evaluated?'
+    const fallback = buildAnswer(pump)
+    assert.match(fallback.answer, /cross-validation/)
+    for (const abstainAt of ['plan', 'evidence']) {
+      const abstained = await answerWithPortfolioAgent(pump, campaign.topic, (stage, input) => {
+        assert.equal(input.previousTopic, undefined)
+        return stage === abstainAt ? [] : ['get_projects']
+      }, fallback)
+      assert.match(abstained.answer, /^I don't know/)
+      assert.equal(abstained.topic, undefined)
+      assert.equal(abstained.usedModel, undefined)
+    }
+  } finally {
+    await vite.close()
+  }
+})
