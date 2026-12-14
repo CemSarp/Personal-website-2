@@ -103,6 +103,25 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       assert.equal(await selectPortfolioAnswer(question, () => assert.fail(question)), null)
     }
 
+    const { projects } = await vite.ssrLoadModule('/src/content/index.js')
+    const userQuestions = [
+      ['What was his latest work experience', /Image Processing Intern.*ASELSAN.*2025/],
+      ['What type of volunteering did he done', /^Through CIP101.*primary school students/],
+      ['How many projects does he have', new RegExp(`There are ${projects.length} projects listed`)],
+      ['What is he studying right now', /MSc Artificial Intelligence.*Edinburgh/],
+      ['What was his major', /BSc Computer Science and Engineering.*Sabancı/],
+      ['Which universities he attended to', /Edinburgh.*Sabancı/],
+      ['Did he graduated', /^Yes.*completed a BSc.*June 2026.*September 2027/],
+      ['Where is he based right now', /Edinburgh, United Kingdom/],
+      ['Did he graduate from his MSc?', /expects to finish in September 2027/],
+    ]
+    for (const [question, expected] of userQuestions) {
+      const answer = buildAnswer(question)
+      assert.match(answer.answer, expected, question)
+      assert.equal(answer.grounded, true, question)
+      assert.equal(await selectPortfolioAnswer(question, () => assert.fail('Verified facts should bypass AI')), null)
+    }
+
     const semeval = buildAnswer('Tell me about the SemEval project.')
     assert.equal(semeval.grounded, true)
     assert.deepEqual(semeval.sources, ['Project · SemEval Task 5'])

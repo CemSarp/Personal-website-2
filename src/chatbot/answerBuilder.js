@@ -107,8 +107,8 @@ export function buildAnswer(question, previousTopic) {
     const related = context.filter(({ type, score }) => type === top.type && score === top.score)
     const records = ['project', 'experience', 'skills'].includes(top.type) ? related : [top]
     const result = recordAnswer(records, q, Math.min(1, top.score / 30))
-    // Only ask the model to break a tie between strong matches to a singular question.
-    const singular = /\b(which|what) (project|internship|app|company|role)\b/.test(q)
+    // Ask the model to resolve ambiguity only after retrieval has tied credible records.
+    const singular = /\b(?:which|what) (?:one|project|internship|app|company|role)\b|^where did (?:he|cem) (?:build|use|develop|work on)\b/.test(q)
     if (singular && records.length > 1 && top.names && top.score >= 24) {
         return {
             ...result,
