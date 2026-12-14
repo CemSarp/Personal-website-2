@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 test('the portfolio Q&A gives current education and evidence-backed project answers', async () => {
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } })
   try {
-    const { buildAnswer, selectPortfolioAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
+    const { buildAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
     const { EVALUATION_SET } = await vite.ssrLoadModule('/src/chatbot/evaluationData.js')
     const cases = [
       ['Tell me about Aselsn', ['OWL-V2', '15%']],
@@ -100,7 +100,6 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       const result = buildAnswer(question)
       assert.match(result.answer, /^I don't know/, question)
       assert.deepEqual(result.sources, [], question)
-      assert.equal(await selectPortfolioAnswer(question, () => assert.fail(question)), null)
     }
 
     const { projects } = await vite.ssrLoadModule('/src/content/index.js')
@@ -119,8 +118,23 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       const answer = buildAnswer(question)
       assert.match(answer.answer, expected, question)
       assert.equal(answer.grounded, true, question)
-      assert.equal(await selectPortfolioAnswer(question, () => assert.fail('Verified facts should bypass AI')), null)
     }
+
+    const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    const stages = []
+    const combined = await answerWithPortfolioAgent('Compare his degrees with his ERP work', undefined, (stage, input) => {
+      stages.push(stage)
+      if (stage === 'plan') return ['get_education', 'get_experience', 'unregistered_tool']
+      assert.ok(input.records.some(({ id }) => id === 'experience-ias-erp-consultancy'))
+      return ['completed_degree', 'experience-ias-erp-consultancy', 'untrusted text']
+    })
+    assert.deepEqual(stages, ['plan', 'evidence'])
+    assert.match(combined.answer, /Sabancı.*ERP Consultancy Intern/s)
+    assert.doesNotMatch(combined.answer, /untrusted text/)
+    assert.deepEqual(combined.links.map(({ url }) => url), ['/about', '/experience#ias-erp-consultancy'])
+    assert.equal(await answerWithPortfolioAgent('Unknown', undefined, () => ['__proto__', 'unregistered_tool']), null)
+    assert.equal(await answerWithPortfolioAgent('Unmatched', undefined, stage =>
+      stage === 'plan' ? ['get_education'] : ['invented-record']), null)
 
     const semeval = buildAnswer('Tell me about the SemEval project.')
     assert.equal(semeval.grounded, true)
@@ -152,25 +166,15 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
     assert.match(internship.answer, /OWL-V2 and Florence-2.*YOLO/)
     assert.match(internship.answer, /15% in internal trials/)
 
-    assert.equal(await selectPortfolioAnswer('Which project uses Python?', () => assert.fail('An ambiguous one-keyword query should use the curated list')), null)
     const clearQuestion = 'How could someone submit Slurm jobs and see the queue?'
     assert.match(buildAnswer(clearQuestion).answer, /ICF Control Center/)
-    assert.equal(await selectPortfolioAnswer(clearQuestion, () => assert.fail('A clear match should answer immediately')), null)
 
     const question = 'Which project uses simulation with constraints and logistics?'
     const fallback = buildAnswer(question)
     assert.match(fallback.answer, /^These are the closest records/)
     assert.deepEqual(fallback.sources, ['Project · CarbonOpt AI', 'Project · Label & Co.'])
     assert.equal(fallback.topic, undefined)
-    const selected = await selectPortfolioAnswer(question, (options) =>
-      options.findIndex(({ title }) => title.includes('CarbonOpt AI')), fallback)
-    assert.match(selected.answer, /^CarbonOpt AI:/)
-    assert.equal(selected.topic, 'project-carbonopt-ai')
-    assert.deepEqual(selected.links, [{ label: 'CarbonOpt AI', url: '/projects#carbonopt-ai' }])
-    assert.equal(await selectPortfolioAnswer(question, () => 0), null, 'A choice must survive reversing the candidate order')
-    assert.equal(await selectPortfolioAnswer(question, () => -1), null)
-    assert.equal(await selectPortfolioAnswer(question, () => 999), null)
-    assert.equal(await selectPortfolioAnswer(question, () => 'University of Edinburgh ran SemEval'), null)
+
   } finally {
     await vite.close()
   }

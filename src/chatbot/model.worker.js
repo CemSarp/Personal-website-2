@@ -1,8 +1,8 @@
 import { CreateMLCEngine } from '@mlc-ai/web-llm'
 
-const modelId = 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC'
-const weights = `https://huggingface.co/mlc-ai/${modelId}/resolve/8e6ec5f417c7d0e1414703ef619b8a24686e3ab0/`
-const runtime = 'https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/b8abdcc3cf23f1ad9ad72c865377d246961ffdc4/web-llm-models/v0_2_87/base/Qwen2-0.5B-Instruct-q4f32_1_cs1k-webgpu.wasm'
+const modelId = 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC'
+const weights = `https://huggingface.co/mlc-ai/${modelId}/resolve/a822ee410075710c9673005eafa017b90136b85d/`
+const runtime = 'https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/b8abdcc3cf23f1ad9ad72c865377d246961ffdc4/web-llm-models/v0_2_87/base/Qwen2-1.5B-Instruct-q4f32_1_cs1k-webgpu.wasm'
 let engine
 
 self.onmessage = async ({ data }) => {
@@ -16,31 +16,39 @@ self.onmessage = async ({ data }) => {
       return
     }
 
+    const planning = data.type === 'plan'
+    const allowed = planning ? Object.keys(data.tools) : data.records.map(({ id }) => id)
+    const instruction = planning
+      ? 'Choose portfolio tools whose descriptions cover the user question. Select both tools for a compound question if needed.'
+      : 'Select evidence IDs that directly answer the question. Use the minimum evidence necessary and include separate records for every requested comparison.'
+    const options = planning
+      ? Object.entries(data.tools).map(([id, text]) => `${id}: ${text}`).join('\n')
+      : data.records.map(({ id, text }) => `${id}: ${text}`).join('\n')
+    const fields = planning ? ['first', 'second'] : ['first', 'second', 'third']
+    const pick = { type: 'string', enum: ['none', ...allowed] }
     const result = await engine.chat.completions.create({
-      max_tokens: 24,
+      max_tokens: 100,
       temperature: 0,
       response_format: {
         type: 'json_object',
         schema: JSON.stringify({
           type: 'object',
-          properties: { record: { type: 'integer', enum: [-1, ...data.records.map((_, index) => index)] } },
-          required: ['record'],
+          properties: Object.fromEntries(fields.map(key => [key, pick])),
+          required: fields,
           additionalProperties: false,
         }),
       },
       messages: [
-        {
-          role: 'system',
-          content: 'Choose the one portfolio record that directly answers the question. Use record -1 if no record matches or the question needs a list. Return the record number as JSON. Records:\n'
-            + data.records.map((record, index) => `${index}: ${record}`).join('\n'),
-        },
-        { role: 'user', content: data.question },
+        { role: 'system', content: instruction + ' Choose IDs from the list. Use none only for an empty slot or if unsupported. Prefer one correct choice over unrelated choices.\n' + options },
+        { role: 'user', content: data.previousTopic ? `Previous portfolio topic: ${data.previousTopic}\nQuestion: ${data.question}` : data.question },
       ],
     })
-    const content = result.choices[0]?.message.content
-    let resultIndex = -1
-    try { resultIndex = JSON.parse(content)?.record ?? -1 } catch {}
-    self.postMessage({ result: resultIndex })
+    let ids = []
+    try {
+      const response = JSON.parse(result.choices[0]?.message.content)
+      ids = fields.map(key => response[key]).filter(id => id !== 'none')
+    } catch {}
+    self.postMessage({ result: ids })
   } catch (error) {
     self.postMessage({ error: error.message })
   }

@@ -73,7 +73,7 @@ export function buildAnswer(question, previousTopic) {
         /\b(ignore .*instructions|pretend|make up|invent|weather|election results|principal|chancellor|admissions|tuition|ceo|founder)\b/.test(q) ||
         /\b(did|does|has) (he|cem) (found|own|lead|run|sell|patent)\b/.test(q) ||
         (/\b(msc|master|masters|postgraduate)\b/.test(q) && /\b(gpa|grades|coursework|courses|classes|modules)\b/.test(q))
-    if (unsupported) return buildLowConfidenceAnswer()
+    if (unsupported) return { ...buildLowConfidenceAnswer(), blocked: true }
 
     const named = findNamedPortfolioEntries(question)
     if (named.length) {
@@ -107,27 +107,13 @@ export function buildAnswer(question, previousTopic) {
     const related = context.filter(({ type, score }) => type === top.type && score === top.score)
     const records = ['project', 'experience', 'skills'].includes(top.type) ? related : [top]
     const result = recordAnswer(records, q, Math.min(1, top.score / 30))
-    // Ask the model to resolve ambiguity only after retrieval has tied credible records.
+    // Keep ambiguity visible when the fallback finds equally relevant records.
     const singular = /\b(?:which|what) (?:one|project|internship|app|company|role)\b|^where did (?:he|cem) (?:build|use|develop|work on)\b/.test(q)
     if (singular && records.length > 1 && top.names && top.score >= 24) {
         return {
             ...result,
             answer: `These are the closest records I found.\n\n${result.answer}`,
-            candidates: records,
         }
     }
     return result
-}
-
-export async function selectPortfolioAnswer(question, select, prepared = buildAnswer(question)) {
-    if (!prepared.candidates) return null
-
-    const { candidates } = prepared
-    const index = await select(candidates)
-    if (!Number.isInteger(index) || !candidates[index]) return null
-
-    // Reject choices that follow a position instead of the record.
-    const reversedIndex = await select([...candidates].reverse())
-    if (reversedIndex !== candidates.length - 1 - index) return null
-    return recordAnswer([candidates[index]], normalize(question), prepared.confidence)
 }

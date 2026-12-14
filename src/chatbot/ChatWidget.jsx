@@ -120,11 +120,11 @@ export default function ChatWidget() {
     let usedModel = false
     let result = buildAnswer(question, exchanges.at(-1)?.topic)
 
-    if (activeModel && result.candidates && !suggested) {
+    if (activeModel && !result.blocked && !suggested) {
       responding.current = true
       setWaiting(true)
       try {
-        const selection = await activeModel.answer(question, result)
+        const selection = await activeModel.answer(question, exchanges.at(-1)?.topic, result)
         if (selection) {
           result = selection
           usedModel = true
@@ -192,7 +192,7 @@ export default function ChatWidget() {
                 </div>
               ))}
             </div>
-            {waiting && <p className="qa-status" role="status">Finding a matching portfolio record…</p>}
+            {waiting && <p className="qa-status" role="status">Looking up portfolio evidence…</p>}
             <form className="qa-form" onSubmit={(event) => { event.preventDefault(); ask(input) }}>
               <label htmlFor="portfolio-question">Your question</label>
               <div>
@@ -204,7 +204,7 @@ export default function ChatWidget() {
             </form>
             {navigator.gpu && (
               <footer className="qa-mode">
-                <span title="Clear questions use portfolio records directly. Local AI helps choose between close matches. First download is about 278 MB.">{status}</span>
+                <span title="Local AI chooses tools and evidence for typed questions. First download is about 869 MB.">{status}</span>
                 <button type="button" onClick={toggleModel}>
                   {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
                 </button>
