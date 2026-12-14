@@ -20,7 +20,7 @@ The only verified message delivery signal in the UI is Formspree returning succe
 
 `src/content/index.js` loads the project and experience JSON at build time, derives IDs from filenames, and sorts by date. Home selects featured project IDs in the same module. Projects links each entry as `/projects#<filename-without-.json>`.
 
-The Home and About pages and the Q&A share `src/content/profile.js` for identity and education. The Q&A checks exact education and other known facts before scoring matching entries from the same project and experience collections. Skills, coursework, volunteering and FAQ entries sit next to the Q&A. Questions and answers stay in memory inside the visitor’s browser.
+The Home and About pages and the Q&A share `src/content/profile.js` for identity and education. The Q&A checks named records and exact facts before scoring entries by shared terms. The model only receives plausible project or internship matches. Unsupported questions return a scope message. Skills, coursework, volunteering and FAQ entries sit next to the Q&A. Questions and answers stay in memory inside the visitor’s browser.
 
 ### Optional on-device AI and tool calls
 
@@ -41,7 +41,7 @@ Edit the JSON in GitHub on a branch, check the preview, and merge to publish. Ke
 - A project requires `title`, `date` as `YYYY-MM-DD`, `category`, `summary`, non-empty `highlights` and `tags`, and a `links` list. Each link has a label and an HTTPS or site-relative URL.
 - An experience requires `title`, `company`, `type`, `location`, `startDate` as `YYYY-MM-DD`, `summary`, and non-empty `highlights` and `tags`. `endDate` is optional.
 - Edit education and public profile links in `src/content/profile.js`. Keep the public CV at `/Cem-Sarp-Takim-CV.pdf` and check that the former `/Cem-Sarp-Takim.pdf` redirects there. Verify the public PDF contains only the web contact link, including in extracted text and embedded links. Older Git revisions can still contain the previous public PDFs.
-- Home and Projects share the featured project visuals. The ICF thumbnail is a [public screenshot from the project repository](https://github.com/CemSarp/ICF-GUI/blob/main/docs/screenshots/overview-dark.jpg).
+- Home and Projects share featured visuals from the project repositories. The artwork includes the [ICF overview](https://github.com/CemSarp/ICF-GUI/blob/main/docs/screenshots/overview-dark.jpg), the [SemEval confusion matrix](https://github.com/CemSarp/SemEval-Task-5-WSD/blob/6555f01346de187efe21c88b64460ca8e8985a2c/artifacts/figures/confusion_matrix_rounded_quadpool_semcor.png), and the [Label & Co. operations board](https://github.com/CemSarp/Label-Co/blob/6e680c5e5b625806b060d901a59d0fcd1cd50948/docs/screenshots/02-operations-board.png).
 - Organization marks are stored in `public/logos/` and identify the institution listed beside each entry. Sources are the [University of Edinburgh site](https://www.ed.ac.uk/), [Sabancı brand guidelines](https://www.sabanciuniv.edu/en/institutional-brand-guidelines), [ASELSAN’s current mark](https://commons.wikimedia.org/wiki/File:ASELSAN_yeni_logo.svg), [IAS’s Canias materials](https://canias.com/wp-content/uploads/2024/08/CANIAS-ERP-Yazilim-Lisans-Kullanim-Kosullari-ve-Sartlari.pdf), and [BNT PRO’s site](https://www.bntpro.com/).
 - Put public reports in `public/reports/`. Keep third-party project pages as links rather than embedding them.
 

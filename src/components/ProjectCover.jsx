@@ -11,7 +11,8 @@ export default function ProjectCover({ project }) {
   if (project.id === 'label-and-co') {
     return (
       <div className="project-cover project-cover-label">
-        <p className="metadata">20-round simulation</p>
+        <img className="project-cover-image" src="/projects/label-operations-board.jpg" alt="" loading="lazy" decoding="async" />
+        <p className="metadata">8, 12 or 20 rounds</p>
         <ul className="project-roles" aria-label="Player roles">
           {['Sales', 'Purchasing', 'Production', 'Logistics'].map((role) => <li key={role}>{role}</li>)}
         </ul>
@@ -22,6 +23,7 @@ export default function ProjectCover({ project }) {
   if (project.id === 'semeval-task-5') {
     return (
       <div className="project-cover project-cover-semeval">
+        <img className="project-cover-image" src="/projects/semeval-confusion-matrix.jpg" alt="" loading="lazy" decoding="async" />
         <div>
           <strong>0.761</strong>
           <p className="metadata">Official-test average</p>

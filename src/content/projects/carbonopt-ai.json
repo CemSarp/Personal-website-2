@@ -1,0 +1,17 @@
+{
+  "title": "CarbonOpt AI",
+  "date": "2026-10-06",
+  "category": "Sustainability analytics",
+  "summary": "An ADAHACK dashboard built by Team SimpleMen to explore how a factory can reduce emissions while protecting profitability.",
+  "highlights": [
+    "The prototype forecasts emissions and profit from synthetic demo data and simulates six decarbonization actions.",
+    "It uses NSGA-II to find trade-offs within emissions, budget and minimum-profit constraints, then uses Monte Carlo simulation to estimate risk."
+  ],
+  "tags": ["Python", "Streamlit", "Plotly", "NSGA-II"],
+  "links": [
+    {
+      "label": "Team repository",
+      "url": "https://github.com/alimert05/ADAHACK_SimpleMen"
+    }
+  ]
+}

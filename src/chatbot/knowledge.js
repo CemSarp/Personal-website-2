@@ -1,4 +1,5 @@
 import { education, profile } from '../content/profile.js'
+import { formatMonthRange } from '../content/utils.js'
 import skills from './skills.json'
 import coursework from './coursework.json'
 import extracurriculars from './extracurriculars.json'
@@ -198,6 +199,7 @@ export function buildKnowledgeBase() {
             text: `${item.company}. ${item.title}. ${item.summary} ${item.highlights.join(' ')} Technologies: ${item.tags.join(', ')}.`,
             answer: `${item.company}: ${item.title}. ${item.summary}`,
             company: item.company,
+            period: formatMonthRange(item.startDate, item.endDate),
             names: [item.company, item.company.split(' (')[0]],
             role: item.title,
             highlights: item.highlights,
@@ -255,8 +257,9 @@ export function buildKnowledgeBase() {
             answer: `${project.title}: ${project.summary}`,
             highlights,
             tags,
+            links: project.links,
             linkedTechProjects,
-            names: [project.title, project.title.replace(/ Task \d+$/i, '')],
+            names: [project.title],
             keywords: cleanKeywords([
                 'project',
                 'projects',
