@@ -1,8 +1,10 @@
-import { ArrowDownToLine, ArrowRight, MapPin } from 'lucide-react'
+import { ArrowDown, ArrowDownToLine, ArrowRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import portrait from '../assets/profile2.jpeg'
 import ProjectCover from '../components/ProjectCover.jsx'
+import ExperienceLogo from '../components/ExperienceLogo.jsx'
 import { experiences, featuredProjects } from '../content/index.js'
+import { formatMonthRange } from '../content/utils.js'
 import { education, profile } from '../content/profile.js'
 
 export default function Home() {
@@ -20,6 +22,11 @@ export default function Home() {
           <div className="actions">
             <Link className="button button-primary" to="/projects">View projects <ArrowRight size={17} aria-hidden="true" /></Link>
             <a className="button button-quiet" href={profile.cv} download>Download CV <ArrowDownToLine size={16} aria-hidden="true" /></a>
+            {latestExperience && (
+              <Link className="text-link" to="/#recent-experience">
+                Recent experience <ArrowDown size={16} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
         <div className="portrait-frame">
@@ -50,9 +57,22 @@ export default function Home() {
 
       {latestExperience && (
         <section className="home-experience" aria-labelledby="recent-experience">
-          <h2 id="recent-experience">Recent experience</h2>
-          <p><strong>{latestExperience.company}</strong> · {latestExperience.title}</p>
-          <Link className="text-link" to="/experience">Experience <ArrowRight size={16} aria-hidden="true" /></Link>
+          <div className="section-heading">
+            <h2 id="recent-experience" tabIndex={-1}>Recent experience</h2>
+            <Link className="text-link" to="/experience">All experience <ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>
+          <Link className="career-card home-career-card" to={`/experience#${latestExperience.id}`}>
+            <div className="home-career-identity">
+              <ExperienceLogo id={latestExperience.id} />
+              <div>
+                <h3>{latestExperience.company}</h3>
+                <p className="career-role">{latestExperience.title}</p>
+                <p className="metadata">{formatMonthRange(latestExperience.startDate, latestExperience.endDate)}</p>
+              </div>
+            </div>
+            <p className="home-career-outcome">{latestExperience.highlights.at(-1) ?? latestExperience.summary}</p>
+            <ArrowRight className="home-career-arrow" size={20} aria-hidden="true" />
+          </Link>
         </section>
       )}
     </div>

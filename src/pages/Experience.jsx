@@ -1,11 +1,6 @@
+import ExperienceLogo from '../components/ExperienceLogo.jsx'
 import { experiences } from '../content/index.js'
 import { formatMonthRange } from '../content/utils.js'
-
-const logos = {
-  'aselsan-image-processing': '/logos/aselsan.png',
-  'ias-erp-consultancy': '/logos/ias.png',
-  'bnt-pro-network-systems': '/logos/bnt-pro.png',
-}
 
 export default function Experience() {
   return (
@@ -14,20 +9,21 @@ export default function Experience() {
         <h1>Experience</h1>
         <p className="lede">Internships in applied computer vision, ERP development, and network operations.</p>
       </header>
-      <div className="record-list">
+      <div className="career-grid experience-grid">
         {experiences.map((item) => (
-          <article className="record" key={item.id}>
-            <div className="affiliation-meta metadata">
-              {logos[item.id] && <img className="affiliation-logo" src={logos[item.id]} alt="" width="128" height="58" />}
-              <div className="record-meta">
+          <article className="career-card experience-card" key={item.id} id={item.id} tabIndex={-1}>
+            <div className="experience-intro">
+              <ExperienceLogo id={item.id} />
+              <p className="metadata career-meta">
                 <span>{formatMonthRange(item.startDate, item.endDate)}</span>
                 <span>{item.location}</span>
-              </div>
-            </div>
-            <div>
+              </p>
               <h2>{item.company}</h2>
-              <p className="record-role">{item.title}</p>
-              <p>{item.summary}</p>
+              <p className="career-role">{item.title}</p>
+              <p className="career-summary">{item.summary}</p>
+            </div>
+            <div className="experience-contributions">
+              <h3>Contributions</h3>
               <ul className="highlights">
                 {item.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
               </ul>

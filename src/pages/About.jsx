@@ -1,6 +1,12 @@
-import { ArrowDownToLine } from 'lucide-react'
+import { ArrowDownToLine, BrainCircuit, Code, Layers } from 'lucide-react'
 import skills from '../chatbot/skills.json'
 import { education, profile } from '../content/profile.js'
+
+const skillGroups = [
+  ['Programming', Code, skills.programmingAndData],
+  ['Machine learning', BrainCircuit, skills.dataScienceAndML],
+  ['Software and data', Layers, skills.systemsAndDevelopment],
+]
 
 export default function About() {
   const { masters, undergraduate } = education
@@ -15,27 +21,23 @@ export default function About() {
 
       <section className="about-section" aria-labelledby="education">
         <h2 id="education">Education</h2>
-        <div className="record-list">
-          <article className="record">
-            <div className="affiliation-meta metadata">
+        <div className="career-grid">
+          <article className="career-card education-card">
+            <div className="education-identity">
               <img className="affiliation-logo" src="/logos/edinburgh.png" alt="" width="128" height="58" />
-              <span>{masters.started} – {masters.expected} (expected)</span>
+              <p className="metadata career-meta">{masters.started} – {masters.expected} (expected)</p>
             </div>
-            <div>
-              <h3>{masters.university}</h3>
-              <p className="record-role">{masters.degree}</p>
-            </div>
+            <h3>{masters.university}</h3>
+            <p className="career-role">{masters.degree}</p>
           </article>
-          <article className="record">
-            <div className="affiliation-meta metadata">
+          <article className="career-card education-card">
+            <div className="education-identity">
               <img className="affiliation-logo" src="/logos/sabanci.png" alt="" width="128" height="58" />
-              <span>{undergraduate.started} – {undergraduate.completed}</span>
+              <p className="metadata career-meta">{undergraduate.started} – {undergraduate.completed}</p>
             </div>
-            <div>
-              <h3>{undergraduate.university}</h3>
-              <p className="record-role">{undergraduate.degree}</p>
-              <p>Minor in {undergraduate.minor} · GPA {undergraduate.gpa} · {undergraduate.scholarship}</p>
-            </div>
+            <h3>{undergraduate.university}</h3>
+            <p className="career-role">{undergraduate.degree}</p>
+            <p className="career-summary">Minor in {undergraduate.minor} · GPA {undergraduate.gpa} · {undergraduate.scholarship}</p>
           </article>
         </div>
       </section>
@@ -43,9 +45,12 @@ export default function About() {
       <section className="about-section" aria-labelledby="skills">
         <h2 id="skills">Technical skills</h2>
         <dl className="skills-list">
-          <div><dt>Programming</dt><dd>{skills.programmingAndData.join(', ')}</dd></div>
-          <div><dt>Machine learning</dt><dd>{skills.dataScienceAndML.join(', ')}</dd></div>
-          <div><dt>Software and data</dt><dd>{skills.systemsAndDevelopment.join(', ')}</dd></div>
+          {skillGroups.map(([label, Icon, technologies]) => (
+            <div className="career-card skill-card" key={label}>
+              <dt><Icon size={19} aria-hidden="true" /> {label}</dt>
+              <dd>{technologies.join(', ')}</dd>
+            </div>
+          ))}
         </dl>
       </section>
     </div>
