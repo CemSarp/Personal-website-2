@@ -81,6 +81,7 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       'Did Cem found ASELSAN?',
       'Does Cem own SoleVault?',
       'Which project studied clinical brain scans?',
+      'Which project is a game about farming?',
       'Which app allows someone to book flights?',
       'Which project took first place?',
       'SemVal Task 2',
@@ -271,6 +272,47 @@ test('scopes follow-ups to verified evidence and preserves direct release links 
       assert.equal(abstained.topic, undefined)
       assert.equal(abstained.usedModel, undefined)
     }
+  } finally {
+    await vite.close()
+  }
+})
+
+test('semantic search admits distinct matches and preserves verified and blocked answers', async () => {
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } })
+  try {
+    const { semanticAnswer, correctTypos, passageTexts } = await vite.ssrLoadModule('/src/chatbot/semantic.js')
+    const { buildAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
+    const noSearch = () => assert.fail('This question should bypass embedding inference')
+    for (const question of ['hello', 'Where is his CV?', 'Write a recipe', 'What did he study at Harvard?',
+      'Can the water pump model detect engine faults in my car?', 'What is his private email?']) {
+      assert.equal(await semanticAnswer(question, undefined, buildAnswer(question), noSearch), null)
+    }
+    assert.match(buildAnswer('What did he study at Harvard?').answer, /^I don't know/)
+    assert.equal(correctTypos('ZomTime projcets internshps'), 'zoomtime projects internships')
+    const typo = 'Show me ZomTime'
+    const corrected = await semanticAnswer(typo, undefined, buildAnswer(typo), noSearch)
+    assert.equal(corrected.topic, 'project-zoomtime')
+    assert.equal(buildAnswer('Is there a release link for it?', corrected.topic).links[0].url,
+      'https://github.com/CemSarp/ZoomTime/releases')
+
+    const question = 'Anything for texting friends on a smartphone?'
+    const fallback = buildAnswer(question)
+    const lookup = scores => semanticAnswer(question, undefined, fallback, () => scores)
+    const scores = passageTexts.map(() => 0.1)
+    assert.equal(await lookup(scores), null)
+    const mobile = passageTexts.findIndex(text => text.startsWith('Mobile Messaging App'))
+    const video = passageTexts.findIndex(text => text.startsWith('ZoomTime.'))
+    scores[mobile] = 0.65
+    scores[video] = 0.64
+    assert.equal(await lookup(scores), null)
+    scores[video] = 0.3
+    const result = await lookup(scores)
+    assert.equal(result.topic, 'project-mobile-messaging')
+    assert.match(result.answer, /direct messages/)
+    assert.equal(result.links[0].url, '/projects#mobile-messaging')
+    scores[mobile] = NaN
+    assert.equal(await lookup(scores), null)
+    assert.equal(await lookup([]), null)
   } finally {
     await vite.close()
   }

@@ -1,4 +1,11 @@
+# Search engines, AI crawlers and other automated clients are welcome.
+# Please identify your bot with a descriptive User-Agent and a contact URL.
+# Allow at least 2 seconds between requests, use one connection at a time,
+# and cache unchanged pages. Respect HTTP 429 and Retry-After.
+# Please avoid form submissions and automated requests to the API.
+
 User-agent: *
 Disallow: /api/
+Crawl-delay: 2
 
 Sitemap: https://cemsarptakim.com/sitemap.xml

@@ -14,7 +14,7 @@ export default function ChatWidget() {
   const [input, setInput] = useState('')
   const [exchanges, setExchanges] = useState([])
   const [waiting, setWaiting] = useState(false)
-  const [enabled, setEnabled] = useState(false)
+  const [mode, setMode] = useState(null)
   const [modelState, setModelState] = useState('off')
   const [progress, setProgress] = useState(0)
   const model = useRef(null)
@@ -32,19 +32,15 @@ export default function ChatWidget() {
   }, [exchanges, open])
 
   useEffect(() => {
-    if (!enabled) return
-
+    if (!mode) return
     const controller = new AbortController()
     const { signal } = controller
-    let cancelIdle = () => {}
-
     async function prepare() {
-      setModelState('loading')
-      setProgress(0)
       try {
-        const { loadLocalModel } = await import('./localModel.js')
+        const { loadSemanticSearch, loadLocalModel } = await import('./localModel.js')
         if (signal.aborted) return
-        const loaded = await loadLocalModel(setProgress, signal)
+        const load = mode === 'semantic' ? loadSemanticSearch : loadLocalModel
+        const loaded = await load(setProgress, signal)
         if (signal.aborted) {
           loaded.dispose()
           return
@@ -54,41 +50,27 @@ export default function ChatWidget() {
       } catch {
         if (!signal.aborted) {
           setModelState('failed')
-          setEnabled(false)
+          setMode(null)
         }
       }
     }
-
-    function schedule() {
-      if (window.requestIdleCallback) {
-        const idle = window.requestIdleCallback(prepare, { timeout: 1500 })
-        cancelIdle = () => window.cancelIdleCallback(idle)
-      } else {
-        const timer = window.setTimeout(prepare, 500)
-        cancelIdle = () => window.clearTimeout(timer)
-      }
-    }
-
-    if (document.readyState === 'complete') schedule()
-    else window.addEventListener('load', schedule, { once: true })
-
+    prepare()
     return () => {
-      window.removeEventListener('load', schedule)
-      cancelIdle()
       controller.abort()
       model.current?.dispose()
       model.current = null
     }
-  }, [enabled])
+  }, [mode])
 
   function close() {
     setOpen(false)
     launcher.current?.focus({ preventScroll: true })
   }
 
-  function toggleModel() {
-    setModelState(enabled ? 'off' : 'scheduled')
-    setEnabled(!enabled)
+  function changeMode(next) {
+    setProgress(0)
+    setModelState(next ? 'loading' : 'off')
+    setMode(next)
   }
 
   async function ask(rawQuestion, suggested = false) {
@@ -113,7 +95,7 @@ export default function ChatWidget() {
       } catch (error) {
         if (error.name !== 'AbortError' && model.current === activeModel) {
           setModelState('failed')
-          setEnabled(false)
+          setMode(null)
         }
       } finally {
         responding.current = false
@@ -124,13 +106,8 @@ export default function ChatWidget() {
     setExchanges((previous) => [...previous, { question, answer, links, topic, usedModel }])
   }
 
-  const status = {
-    scheduled: 'AI queued',
-    loading: `Loading AI · ${Math.round(progress * 100)}%`,
-    ready: 'Local AI ready',
-    failed: 'AI unavailable · ~437 MB',
-    off: 'Optional local AI · ~437 MB',
-  }[modelState]
+  const modeName = mode === 'semantic' ? 'Semantic search' : 'Local AI'
+  const status = progress ? `Loading · ${Math.round(progress * 100)}%` : 'Loading…'
 
   return (
     <div className="portfolio-qa" onKeyDown={(event) => {
@@ -183,14 +160,20 @@ export default function ChatWidget() {
                 </button>
               </div>
             </form>
-            {navigator.gpu && (
-              <footer className="qa-mode">
-                <span title="Local AI chooses tools and evidence for typed questions. The first download uses about 437 MB plus the runtime. Browser cache may be cleared.">{status}</span>
-                <button type="button" onClick={toggleModel}>
-                  {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
-                </button>
-              </footer>
-            )}
+            <footer className="qa-mode">
+              {mode ? (
+                <>
+                  <span role="status">{modelState === 'ready' ? `${modeName} ready` : status}</span>
+                  <button type="button" onClick={() => changeMode(null)}>Turn off</button>
+                </>
+              ) : (
+                <>
+                  <span>{modelState === 'failed' ? 'Try again' : 'Optional downloads'}</span>
+                  <button type="button" onClick={() => changeMode('semantic')}>Semantic search · ~35 MB</button>
+                  {navigator.gpu && <button type="button" onClick={() => changeMode('qwen')}>Qwen · ~437 MB</button>}
+                </>
+              )}
+            </footer>
           </div>
         </section>
       )}

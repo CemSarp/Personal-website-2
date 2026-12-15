@@ -43,3 +43,21 @@ export async function loadLocalModel(onProgress, signal) {
     throw error
   }
 }
+
+export async function loadSemanticSearch(onProgress, signal) {
+  const { passageTexts, semanticAnswer } = await import('./semantic.js')
+  const worker = new Worker(new URL('./embedding.worker.js', import.meta.url), { type: 'module' })
+  try {
+    await send(worker, { type: 'load', passages: passageTexts }, 120_000, onProgress, signal)
+    return {
+      answer(question, previousTopic, fallback) {
+        return semanticAnswer(question, previousTopic, fallback, corrected =>
+          send(worker, { type: 'search', question: corrected }, 8000, undefined, signal))
+      },
+      dispose() { worker.terminate() },
+    }
+  } catch (error) {
+    worker.terminate()
+    throw error
+  }
+}

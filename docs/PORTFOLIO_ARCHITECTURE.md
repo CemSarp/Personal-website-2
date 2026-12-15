@@ -24,7 +24,9 @@ The Home and About pages and the Q&A share `src/content/profile.js` for identity
 
 ### Optional on-device AI and tool calls
 
-On WebGPU-capable browsers, Qwen3.5-0.8B starts in a Web Worker when a visitor selects Enable. The first download is about 437 MB of model files plus the WebGPU runtime. Each page load starts with local AI off. The widget shows the approximate model size before activation. Questions, retrieved evidence, and tool calls stay inside the browser.
+Semantic search runs the quantized all-MiniLM-L6-v2 encoder with ONNX Runtime Web in a dedicated worker. Selecting it downloads approximately 35 MB including WebAssembly and tokenizer assets. The worker indexes summaries, highlights and short search descriptions on the device. Unambiguous one-edit spelling corrections use vocabulary from the records. Cosine similarity and the margin over the next distinct record determine whether a match is strong enough. The UI displays the original public record. Turning the mode off terminates the worker and drops the index.
+
+On WebGPU-capable browsers, selecting Qwen instead starts Qwen3.5-0.8B in a separate Web Worker. The first download is about 437 MB of model files plus the WebGPU runtime. Each page load starts with local AI off. The widget shows the approximate model size before activation. Questions, retrieved evidence, and tool calls stay inside the browser.
 
 The agent ranks evidence built from the public profile and content collections, then asks the model which allowlisted read-only tools are relevant. Those tools use the same implementations as the public API for education, contact, projects and experience. A browser-only tool also reads skills, course lists and activities. A second constrained model call selects evidence IDs. The UI renders only the selected portfolio facts and trusted links, with verified answers available if the model abstains or fails. Explicit compound questions can be processed clause by clause. Unrecognized tool names and record IDs are ignored. See the [quantized model card](https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f32_1-MLC).
 
@@ -49,7 +51,7 @@ Edit the JSON in GitHub on a branch, check the preview, and merge to publish. Ke
 
 ## Search indexing
 
-`src/content/sitePages.js` holds the public titles, descriptions and production origin. Vite emits route-specific HTML shells and `sitemap.xml` from it. Vercel serves those shells on the five public routes. The public `robots.txt` references the sitemap and keeps the tool API outside crawling. Keep previews protected. After cutover, verify that the production HTML and sitemap are publicly reachable before submitting the sitemap in Google Search Console.
+`src/content/sitePages.js` holds the public titles, descriptions and production origin. Vite emits route-specific HTML shells and `sitemap.xml` from it. Vercel serves those shells on the five public routes. The public `robots.txt` references the sitemap and asks bots to avoid the API and wait two seconds between requests. These requests are voluntary. Vercel enforces the API limit separately. Keep previews protected. After cutover, verify that the production HTML and sitemap are publicly reachable before submitting the sitemap in Google Search Console.
 
 ## Build and release checklist
 

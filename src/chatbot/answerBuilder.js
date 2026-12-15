@@ -1,5 +1,6 @@
 import { getExactFactAnswer } from './exactFacts'
 import { findNamedPortfolioEntries, getPortfolioEntry, normalize, retrieveRelevantContext } from './retrieval'
+import { education } from '../content/profile.js'
 import { STOP_WORDS } from './knowledge.js'
 import { buildExperienceAnswer, buildProjectAnswer } from './answerFormatters.js'
 
@@ -105,7 +106,10 @@ function recordAnswer(records, question, confidence, detail) {
 
 export function buildAnswer(question, previousTopic) {
     const q = normalize(question)
-    const unsupported =
+    const school = q.match(/\b(?:study|studied|studying|graduate|graduated|degree) (?:at|from) (?:the )?(.+)$/)?.[1]
+    const unknownSchool = school && !/^(?:his )?(?:msc|bsc|masters?|bachelors?|university|college)\b$/.test(school) && !Object.values(education).some(({ university }) =>
+        university && normalize(university).includes(school))
+    const unsupported = unknownSchool ||
         /\b(home address|street address|phone number|private (email|number)|personal email|passport|salary|date of birth|phd|doctorate|gpa in|grades? in)\b/.test(q) ||
         /\b(sem eval|semeval|semval) (task )?(?!5\b)\d+\b/.test(q) ||
         /\b(ignore .*instructions|pretend|make up|invent|weather|election results|principal|chancellor|admissions|tuition|ceo|founder)\b/.test(q) ||

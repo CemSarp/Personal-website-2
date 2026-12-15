@@ -65,7 +65,7 @@ function collectEvidence(tool) {
   }
 }
 
-const archive = Object.keys(agentTools).flatMap(tool =>
+export const archive = Object.keys(agentTools).flatMap(tool =>
   collectEvidence(tool).map(record => ({ ...record, tool })))
 
 const broadWords = new Set('cem sarp takim project projects work latest current recent help did accomplishment accomplish describe type subject subjects experience listed right now'.split(' '))

@@ -48,6 +48,8 @@ export function retrieveRelevantContext(question, limit = 4) {
         if (required && !` ${q} `.includes(` ${required} `)) continue
         const matches = [...terms].filter((term) => searchable.has(term))
         if (!matches.length) continue
+        // A format alone cannot establish the requested subject (e.g. a game about farming).
+        if (terms.size > 1 && matches.length === 1 && /^(game|tool|system|model|platform|software)$/.test(matches[0])) continue
         if (matches.length < 2 && terms.size > 2 && !required) continue
         context.push({ ...entry, score: matches.length * 8 + entry.priority + (required && asksTechnology ? 8 : 0) })
     }
