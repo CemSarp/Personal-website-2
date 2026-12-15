@@ -17,6 +17,10 @@
     {
       "label": "Code and results",
       "url": "https://github.com/CemSarp/SemEval-Task-5-WSD"
+    },
+    {
+      "label": "Live demo",
+      "url": "https://cemsarp.github.io/SemEval-Task-5-WSD/"
     }
   ]
 }

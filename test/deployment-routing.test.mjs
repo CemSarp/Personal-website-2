@@ -50,7 +50,8 @@ test('allows local model assets only in the dedicated worker', () => {
   assert.ok(!previewMatch.test('/assets/portfolio-model-worker-example.js'))
   assert.equal(worker.source, '/assets/portfolio-model-worker-:hash.js')
   assert.match(workerPolicy, /'wasm-unsafe-eval'/)
-  assert.match(workerPolicy, /https:\/\/huggingface\.co/)
+  assert.match(workerPolicy, /connect-src 'self';/)
+  assert.doesNotMatch(workerPolicy, /https?:/)
   assert.equal(config.functions['api/portfolio-tools.js'].includeFiles, 'src/content/**/*.json')
 })
 

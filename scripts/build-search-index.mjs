@@ -1,8 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'vite'
 import * as ort from 'onnxruntime-web'
-import { createEncoder, dimensions, modelBase } from '../src/chatbot/encoder.js'
+import { createEncoder, dimensions } from '../src/chatbot/encoder.js'
 
+const modelBase = 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9/'
 const cache = 'node_modules/.cache/portfolio/' + modelBase.split('/').at(-2)
 await mkdir(cache, { recursive: true })
 
@@ -18,6 +19,8 @@ async function readAsset(path) {
     bytes = new Uint8Array(await response.arrayBuffer())
     await writeFile(file, bytes)
   }
+  // Ship the exact bytes used to build the index as Vite-hashed assets.
+  await writeFile('.vite/' + path.split('/').at(-1), bytes)
   return path.endsWith('.json') ? JSON.parse(new TextDecoder().decode(bytes)) : bytes
 }
 
@@ -26,14 +29,17 @@ const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery
 try {
   const { passageTexts } = await vite.ssrLoadModule('/src/chatbot/semantic.js')
   ort.env.wasm.numThreads = 1
-  const embed = await createEncoder(ort, readAsset)
+  await mkdir('.vite', { recursive: true })
+  const [json, config, weights] = await Promise.all([
+    readAsset('tokenizer.json'), readAsset('tokenizer_config.json'), readAsset('onnx/model_quantized.onnx'),
+  ])
+  const embed = await createEncoder(ort, { json, config, weights })
   const index = new Float32Array(passageTexts.length * dimensions)
   for (const [i, text] of passageTexts.entries()) {
     const vector = await embed(text)
     if (vector.length !== dimensions || !vector.every(Number.isFinite)) throw new Error(`Invalid embedding at ${i}`)
     index.set(vector, i * dimensions)
   }
-  await mkdir('.vite', { recursive: true })
   await writeFile('.vite/portfolio-index.bin', index)
   console.log(`Indexed ${passageTexts.length} passages (${index.byteLength} bytes)`)
 } finally {

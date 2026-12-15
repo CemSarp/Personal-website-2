@@ -1,12 +1,8 @@
 import { Tokenizer } from '@huggingface/tokenizers'
 
-export const modelBase = 'https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9/'
 export const dimensions = 384
 
-export async function createEncoder({ InferenceSession, Tensor }, readAsset) {
-  const [json, config, weights] = await Promise.all([
-    readAsset('tokenizer.json'), readAsset('tokenizer_config.json'), readAsset('onnx/model_quantized.onnx'),
-  ])
+export async function createEncoder({ InferenceSession, Tensor }, { json, config, weights }) {
   const tokenizer = new Tokenizer(json, config)
   const session = await InferenceSession.create(weights, { executionProviders: ['wasm'] })
   return async function embed(text) {

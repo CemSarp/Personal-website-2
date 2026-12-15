@@ -14,3 +14,5 @@ npm run dev
 Run `npm test` for regression checks and `npm run build` to validate the Git-backed content and build the site.
 
 [Architecture, content editing, and release checklist](docs/PORTFOLIO_ARCHITECTURE.md)
+
+[How Portfolio Q&A works](docs/CHATBOT.md) covers local inference, hybrid ranking, startup, privacy and evaluation.

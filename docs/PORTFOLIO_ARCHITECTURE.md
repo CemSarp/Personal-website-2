@@ -24,9 +24,11 @@ The Home and About pages and the Q&A share `src/content/profile.js` for identity
 
 ### Hybrid search
 
+See the [Portfolio Q&A implementation guide](CHATBOT.md) for the request flow, ranking formula and testing procedure.
+
 The build runs `scripts/build-search-index.mjs` to encode summaries, highlights and search descriptions using quantized MiniLM. The first build downloads the pinned model and tokenizer, then caches them under `node_modules/.cache`. Vite bundles the normalized 384-dimensional vectors as a content-hashed binary. Restart the development server after editing content to regenerate the index.
 
-After page load, a browser worker loads the index, WebAssembly runtime and the same MiniLM encoder (about 35 MB on first use). It embeds questions locally. The ranker combines cosine similarity with term overlap weighted by inverse document frequency. It checks both the semantic score and the lead over competing records. Only public records and their trusted links appear in responses. Verified facts and spelling corrections can bypass inference. Keyword answers remain available during startup, on failure and after opt-out.
+After page load, a browser worker fetches the index, WebAssembly runtime and the same MiniLM encoder in parallel from the portfolio origin (about 35 MB on first use). It embeds questions locally. The ranker combines cosine similarity with term overlap weighted by inverse document frequency. It checks both the semantic score and the lead over competing records. Only public records and their trusted links appear in responses. Verified facts and spelling corrections can bypass inference. Keyword answers remain available during startup, on failure and after opt-out.
 
 A future agent can discover function definitions at `GET /api/portfolio-tools` and call the four read-only tools with `POST /api/portfolio-tools`. The server reads the same repository content as the site. Tool calls have no access to secrets, other sites, arbitrary files, or the contact submission service.
 

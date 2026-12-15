@@ -23,6 +23,7 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       ['Which internship involved infrared annotation?', ['ASELSAN', '15%']],
       ['Can you tell me about his work at I.A.S.?', ['vehicle management', 'TROIA']],
       ['bnt?', ['Network Systems Intern']],
+      ['Where can I try SemEval?', ['https://cemsarp.github.io/SemEval-Task-5-WSD/']],
       ['Sem-Eval', ['SemEval Task 5', 'QuadPool']],
       ['SEMEVAL Task #5', ['0.761']],
       ['Which project uses machine learning for water pumps?', ['Pump It Up', 'Tanzania']],
@@ -149,6 +150,8 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
     assert.doesNotMatch(score.answer, /Technologies\/topics|five-person/)
     const links = buildAnswer('Where is the repo?', semeval.topic).links
     assert.deepEqual(links, [{ label: 'Code and results', url: 'https://github.com/CemSarp/SemEval-Task-5-WSD' }])
+    assert.deepEqual(buildAnswer('Where is the live demo?', semeval.topic).links,
+      [{ label: 'Live demo', url: 'https://cemsarp.github.io/SemEval-Task-5-WSD/' }])
     const unknown = buildAnswer('Did he intern at NASA?', semeval.topic)
     assert.equal(unknown.topic, undefined)
     assert.match(buildAnswer('What was the score?', unknown.topic).answer, /^I don't know/)

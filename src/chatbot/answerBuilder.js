@@ -5,7 +5,7 @@ import { STOP_WORDS } from './knowledge.js'
 import { buildExperienceAnswer, buildProjectAnswer } from './answerFormatters.js'
 
 const asksForRelease = /\b(releases?|download page|installer)\b/
-const asksForLinks = /\b(links?|source code|repositor(?:y|ies)|repo|where .* (play|download|find|get))\b/
+const asksForLinks = /\b(links?|demo|live site|source code|repositor(?:y|ies)|repo|where .* (play|try|download|find|get))\b/
 const asksForOverview = /^(?:what (?:else )?(?:does|did|can) (?:it|that|they) do|tell me (?:more )?about (?:it|that)|what else)$/
 const refersBack = /\b(it|its|that|they|their|there|the score)\b/
 const scopedDetail = /^(?:what|which|where|when|how|why|(?:is|are|does|do|can|did|has|could|would))\b/
@@ -37,14 +37,19 @@ function matchingDetail(record, question) {
 function requestedLinks(record, question) {
     if (asksForRelease.test(question)) return (record.links ?? []).filter(({ label, url }) =>
         /\breleases?\b/i.test(label) || /\/releases(?:[/?#]|$)/i.test(url))
-    return record.links ?? []
+    const links = record.links ?? []
+    const demo = /\b(demo|live site|try)\b/.test(question)
+    const repo = /\b(source code|repositor(?:y|ies)|repo)\b/.test(question)
+    if (demo && !repo) return links.filter(({ label }) => /\b(live|demo)\b/i.test(label))
+    if (repo && !demo) return links.filter(({ url }) => url.startsWith('https://github.com/') && !url.includes('/releases'))
+    return links
 }
 const asksForMetrics = /\b(score|scores|scored|metric|metrics|results|how much .* (improve|reduce|save))\b/
 const followUps = [
     /^(?:what (?:was|were) the (?:scores?|metrics|results?|improvement|dates|models)|how much did (?:it|that|he|they) (?:improve|reduce|save))$/,
     /^(?:what|which) models did (?:he|they) (?:use|compare|benchmark)$/,
     /^(?:when (?:was that|did he work there)|how long (?:was that|was he there|did he work there)|what did he do there)$/,
-    /^where (?:can i (?:play|download|find) (?:it|that)|is the (?:repo|source code)|s the (?:repo|source code))$/,
+    /^where (?:can i (?:play|try|download|find) (?:it|that)|(?:is|s) the (?:repo|source code|(?:live )?demo|live site))$/,
 ]
 
 export function buildLowConfidenceAnswer() {
