@@ -121,7 +121,7 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       assert.equal(answer.grounded, true, question)
     }
 
-    const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    const { semanticAnswer } = await vite.ssrLoadModule('/src/chatbot/semantic.js')
     for (const [prompt, expected, url] of [
       ['does he have any projects', /Yes.*SemEval.*ICF.*Label/, '/projects'],
       ['hello', /Hi!.*projects.*internships/],
@@ -135,23 +135,8 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
       const result = buildAnswer(prompt, 'project-zoomtime')
       assert.match(result.answer, expected, prompt)
       assert.equal(result.links[0]?.url, url)
-      assert.equal(await answerWithPortfolioAgent(prompt, 'project-zoomtime', () => assert.fail(prompt), result), null)
+      assert.equal(await semanticAnswer(prompt, 'project-zoomtime', result, () => assert.fail(prompt)), null)
     }
-    const stages = []
-    const combined = await answerWithPortfolioAgent('Compare his degrees with his ERP work', undefined, (stage, input) => {
-      stages.push(stage)
-      if (stage === 'plan') return ['get_education', 'get_experience', 'unregistered_tool']
-      assert.ok(input.records.some(({ id }) => id === 'experience-ias-erp-consultancy'))
-      return ['completed_degree', 'experience-ias-erp-consultancy', 'untrusted text']
-    })
-    assert.deepEqual(stages, ['plan', 'evidence'])
-    assert.match(combined.answer, /Sabancı.*ERP Consultancy Intern/s)
-    assert.doesNotMatch(combined.answer, /untrusted text/)
-    assert.deepEqual(combined.links.map(({ url }) => url), ['/about', '/experience#ias-erp-consultancy'])
-    assert.equal(await answerWithPortfolioAgent('Unknown', undefined, () => ['__proto__', 'unregistered_tool']), null)
-    assert.equal(await answerWithPortfolioAgent('Unmatched', undefined, stage =>
-      stage === 'plan' ? ['get_education'] : ['invented-record']), null)
-
     const semeval = buildAnswer('Tell me about the SemEval project.')
     assert.equal(semeval.grounded, true)
     assert.deepEqual(semeval.sources, ['Project · SemEval Task 5'])
@@ -200,7 +185,7 @@ test('scopes follow-ups to verified evidence and preserves direct release links 
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } })
   try {
     const { buildAnswer } = await vite.ssrLoadModule('/src/chatbot/answerBuilder.js')
-    const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    const { semanticAnswer } = await vite.ssrLoadModule('/src/chatbot/semantic.js')
     const unexpectedInference = () => assert.fail('Inference should not run for this question')
     const release = 'https://github.com/CemSarp/ZoomTime/releases'
 
@@ -212,7 +197,7 @@ test('scopes follow-ups to verified evidence and preserves direct release links 
     const linkQuestion = 'Is there a release link for it?'
     const link = buildAnswer(linkQuestion, features.topic)
     assert.deepEqual(link.links.map(({ url }) => url), [release])
-    assert.equal(await answerWithPortfolioAgent(linkQuestion, features.topic, unexpectedInference, link), null)
+    assert.equal(await semanticAnswer(linkQuestion, features.topic, link, unexpectedInference), null)
     assert.deepEqual(buildAnswer('Where can I download ZoomTime releases?').links.map(({ url }) => url), [release])
 
     const dashboard = buildAnswer('What did the factory dashboard optimize?', features.topic)
@@ -232,15 +217,7 @@ test('scopes follow-ups to verified evidence and preserves direct release links 
       const verified = buildAnswer(question, topic)
       assert.match(verified.answer, expected, question)
       assert.equal(verified.topic, topic)
-      const assisted = await answerWithPortfolioAgent(question, topic, (stage, input) => {
-        assert.equal(input.previousTopic, topic)
-        if (stage === 'plan') return ['get_projects']
-        assert.deepEqual(input.records.map(({ id }) => id), ['verified_fact'])
-        assert.match(input.records[0].text, expected)
-        return ['verified_fact']
-      }, verified)
-      assert.match(assisted.answer, expected)
-      assert.equal(assisted.usedModel, true)
+      assert.equal(await semanticAnswer(question, topic, verified, unexpectedInference), null)
     }
 
     for (const previous of [undefined, campaign.topic]) {
@@ -256,22 +233,14 @@ test('scopes follow-ups to verified evidence and preserves direct release links 
         assert.match(result.answer, /^I don't know/, question)
         assert.equal(result.topic, undefined)
         assert.deepEqual(result.links ?? [], [])
-        assert.equal(await answerWithPortfolioAgent(question, previous, unexpectedInference, result), null)
+        assert.equal(await semanticAnswer(question, previous, result, unexpectedInference), null)
       }
     }
 
     const pump = 'How were the water pump predictions evaluated?'
     const fallback = buildAnswer(pump)
     assert.match(fallback.answer, /cross-validation/)
-    for (const abstainAt of ['plan', 'evidence']) {
-      const abstained = await answerWithPortfolioAgent(pump, campaign.topic, (stage, input) => {
-        assert.equal(input.previousTopic, undefined)
-        return stage === abstainAt ? [] : ['get_projects']
-      }, fallback)
-      assert.match(abstained.answer, /^I don't know/)
-      assert.equal(abstained.topic, undefined)
-      assert.equal(abstained.usedModel, undefined)
-    }
+    assert.equal(await semanticAnswer(pump, campaign.topic, fallback, () => []), null)
   } finally {
     await vite.close()
   }
@@ -303,8 +272,13 @@ test('semantic search admits distinct matches and preserves verified and blocked
     const mobile = passageTexts.findIndex(text => text.startsWith('Mobile Messaging App'))
     const video = passageTexts.findIndex(text => text.startsWith('ZoomTime.'))
     scores[mobile] = 0.65
-    scores[video] = 0.64
-    assert.equal(await lookup(scores), null)
+    scores[video] = 0.66
+    const vague = 'How can people communicate?'
+    assert.equal(await semanticAnswer(vague, undefined, buildAnswer(vague), () => scores), null)
+    // A distinctive term can break a near tie, even when cosine alone favors video.
+    const specific = 'Which tool has group chat and direct messages?'
+    const hybrid = await semanticAnswer(specific, undefined, buildAnswer(specific), () => scores)
+    assert.equal(hybrid.topic, 'project-mobile-messaging')
     scores[video] = 0.3
     const result = await lookup(scores)
     assert.equal(result.topic, 'project-mobile-messaging')

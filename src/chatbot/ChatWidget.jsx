@@ -11,13 +11,13 @@ const suggestions = [
 
 const searchPreference = 'portfolio-auto-semantic'
 
-function initialMode() {
+function searchEnabled() {
   try {
-    if (localStorage.getItem(searchPreference) === 'off') return null
+    if (localStorage.getItem(searchPreference) === 'off') return false
   } catch {
     // Private browsing may disable storage.
   }
-  return 'semantic'
+  return true
 }
 
 export default function ChatWidget() {
@@ -25,9 +25,8 @@ export default function ChatWidget() {
   const [input, setInput] = useState('')
   const [exchanges, setExchanges] = useState([])
   const [waiting, setWaiting] = useState(false)
-  const [mode, setMode] = useState(initialMode)
-  const [modelState, setModelState] = useState(mode ? 'loading' : 'off')
-  const [progress, setProgress] = useState(0)
+  const [enabled, setEnabled] = useState(searchEnabled)
+  const [modelState, setModelState] = useState(enabled ? 'loading' : 'off')
   const model = useRef(null)
   const responding = useRef(false)
   const launcher = useRef(null)
@@ -43,15 +42,14 @@ export default function ChatWidget() {
   }, [exchanges, open])
 
   useEffect(() => {
-    if (!mode) return
+    if (!enabled) return
     const controller = new AbortController()
     const { signal } = controller
     async function prepare() {
       try {
-        const { loadSemanticSearch, loadLocalModel } = await import('./localModel.js')
+        const { loadSemanticSearch } = await import('./localModel.js')
         if (signal.aborted) return
-        const load = mode === 'semantic' ? loadSemanticSearch : loadLocalModel
-        const loaded = await load(setProgress, signal)
+        const loaded = await loadSemanticSearch(signal)
         if (signal.aborted) {
           loaded.dispose()
           return
@@ -61,7 +59,7 @@ export default function ChatWidget() {
       } catch {
         if (!signal.aborted) {
           setModelState('failed')
-          setMode(null)
+          setEnabled(false)
         }
       }
     }
@@ -73,7 +71,7 @@ export default function ChatWidget() {
       model.current?.dispose()
       model.current = null
     }
-  }, [mode])
+  }, [enabled])
 
   function close() {
     setOpen(false)
@@ -83,13 +81,12 @@ export default function ChatWidget() {
   function changeMode(next) {
     try {
       if (!next) localStorage.setItem(searchPreference, 'off')
-      if (next === 'semantic') localStorage.removeItem(searchPreference)
+      else localStorage.removeItem(searchPreference)
     } catch {
       // The selection still applies to the current page.
     }
-    setProgress(0)
     setModelState(next ? 'loading' : 'off')
-    setMode(next)
+    setEnabled(next)
   }
 
   async function ask(rawQuestion, suggested = false) {
@@ -102,7 +99,7 @@ export default function ChatWidget() {
     const previousTopic = exchanges.at(-1)?.topic
     let result = buildAnswer(question, previousTopic)
 
-    if (activeModel && !result.blocked && !result.linkRequest && !suggested) {
+    if (activeModel && !result.grounded && (!result.blocked || result.checkSpelling) && !suggested) {
       responding.current = true
       setWaiting(true)
       try {
@@ -114,7 +111,7 @@ export default function ChatWidget() {
       } catch (error) {
         if (error.name !== 'AbortError' && model.current === activeModel) {
           setModelState('failed')
-          setMode(null)
+          setEnabled(false)
         }
       } finally {
         responding.current = false
@@ -124,9 +121,6 @@ export default function ChatWidget() {
     const { answer, links, topic } = result
     setExchanges((previous) => [...previous, { question, answer, links, topic, usedModel }])
   }
-
-  const modeName = mode === 'semantic' ? 'Semantic search' : 'Local AI'
-  const status = progress ? `Loading ${modeName} · ${Math.round(progress * 100)}%` : `Loading ${modeName}…`
 
   return (
     <div className="portfolio-qa" onKeyDown={(event) => {
@@ -180,16 +174,15 @@ export default function ChatWidget() {
               </div>
             </form>
             <footer className="qa-mode">
-              {mode ? (
+              {enabled ? (
                 <>
-                  <span role="status">{modelState === 'ready' ? `${modeName} ready` : status}</span>
-                  <button type="button" onClick={() => changeMode(null)}>Turn off</button>
+                  <span role="status">{modelState === 'ready' ? 'Semantic search ready' : 'Loading semantic search…'}</span>
+                  <button type="button" onClick={() => changeMode(false)}>Turn off</button>
                 </>
               ) : (
                 <>
-                  <span>{modelState === 'failed' ? 'Try again' : 'Optional downloads'}</span>
-                  <button type="button" onClick={() => changeMode('semantic')}>Semantic search · ~35 MB</button>
-                  {navigator.gpu && <button type="button" onClick={() => changeMode('qwen')}>Qwen · ~437 MB</button>}
+                  <span>{modelState === 'failed' ? 'Search unavailable' : 'Keyword search'}</span>
+                  <button type="button" onClick={() => changeMode(true)}>Semantic search · ~35 MB</button>
                 </>
               )}
             </footer>

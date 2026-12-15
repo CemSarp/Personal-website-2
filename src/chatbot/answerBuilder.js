@@ -136,7 +136,7 @@ export function buildAnswer(question, previousTopic) {
     })) return { ...buildLowConfidenceAnswer(), blocked: true }
 
     const exact = getExactFactAnswer(question)
-    if (exact && !named.length) return { ...exact, grounded: true, direct: true }
+    if (exact && !named.length) return { ...exact, grounded: true }
 
     if (isContextual) {
         const explicitLink = asksForLinks.test(followUp) || asksForRelease.test(followUp)
@@ -145,7 +145,7 @@ export function buildAnswer(question, previousTopic) {
         if (!usesStandardAnswer && !detail) {
             return { ...buildLowConfidenceAnswer(), blocked: true }
         }
-        return { ...recordAnswer([previous], followUp, 1, detail), grounded: true, linkRequest: explicitLink, usesPreviousTopic: true }
+        return { ...recordAnswer([previous], followUp, 1, detail), grounded: true }
     }
 
     if (named.length) {
@@ -153,15 +153,17 @@ export function buildAnswer(question, previousTopic) {
         if (/\b(win|won|placement|ranked|first place)\b/.test(q)) {
             result.answer = `I don't have a verified competition placement.\n\n${result.answer}`
         }
-        return { ...result, grounded: true, linkRequest: asksForLinks.test(q) || asksForRelease.test(q) }
+        return { ...result, grounded: true }
     }
 
     if (followUps.some(pattern => pattern.test(followUp))) return { ...buildLowConfidenceAnswer(), blocked: true }
 
     // Generic definitions and unfamiliar employers require explicit portfolio evidence.
-    if (/\b(intern|interned|work|worked|employed) (at|for)\b/.test(q) ||
-        (/^(what is (an? )?|explain )/.test(q) && !/\b(cem|his|he)\b/.test(q))) {
+    if (/\b(intern|interned|work|worked|employed) (at|for)\b/.test(q)) {
         return { ...buildLowConfidenceAnswer(), blocked: true }
+    }
+    if (/^(what is (an? )?|explain )/.test(q) && !/\b(cem|his|he)\b/.test(q)) {
+        return { ...buildLowConfidenceAnswer(), blocked: true, checkSpelling: true }
     }
 
     const matches = candidates
@@ -180,7 +182,7 @@ export function buildAnswer(question, previousTopic) {
         }
     }
     if (top.type === 'project' && records.length === 1 && (asksForLinks.test(q) || asksForRelease.test(q))) {
-        return { ...result, grounded: true, linkRequest: true }
+        return { ...result, grounded: true }
     }
     return result
 }

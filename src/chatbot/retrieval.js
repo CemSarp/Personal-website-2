@@ -19,7 +19,7 @@ export function normalize(text) {
         .trim()
 }
 
-function keywords(text) {
+export function keywords(text) {
     const terms = normalize(text).split(' ').filter((word) => word && !STOP_WORDS.has(word) && !generic.has(word))
     return new Set(terms.map((word) => word.replace(/([a-z]{3,}[^isu])s$/, '$1')))
 }
