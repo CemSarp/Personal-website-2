@@ -65,6 +65,13 @@ export async function semanticAnswer(question, previousTopic, fallback, search) 
   const runnerUp = ranked.find(({ record }) => record !== best.record)
   // Require both absolute relevance and separation from the next distinct record.
   if (best.score < 0.43 || best.score - runnerUp.score < 0.04) return null
+  // Similar forecasting language alone does not establish what a model predicts.
+  const target = corrected.match(/\b(?:predicting|forecasting|predicts|forecasts) (.+)$/)?.[1]
+  if (target) {
+    const terms = normalize(best.record.answer).split(' ')
+    const subjects = target.split(' ').filter(word => word.length > 3 && !['whether', 'which', 'that', 'from', 'with', 'their'].includes(word))
+    if (subjects.length && !subjects.some(word => terms.includes(word))) return null
+  }
   const { answer, links, topic } = best.record
   return { answer, links, topic, usedModel: true }
 }

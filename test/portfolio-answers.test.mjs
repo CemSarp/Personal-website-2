@@ -310,6 +310,10 @@ test('semantic search admits distinct matches and preserves verified and blocked
     assert.equal(result.topic, 'project-mobile-messaging')
     assert.match(result.answer, /direct messages/)
     assert.equal(result.links[0].url, '/projects#mobile-messaging')
+    const forecast = 'Which project is for predicting tomorrow’s stock prices?'
+    const carbon = passageTexts.findIndex(text => text.startsWith('CarbonOpt AI.'))
+    scores[carbon] = 0.9
+    assert.equal(await semanticAnswer(forecast, undefined, buildAnswer(forecast), () => scores), null)
     scores[mobile] = NaN
     assert.equal(await lookup(scores), null)
     assert.equal(await lookup([]), null)

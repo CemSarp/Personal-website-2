@@ -9,13 +9,24 @@ const suggestions = [
   'Where did he intern?',
 ]
 
+const searchPreference = 'portfolio-auto-semantic'
+
+function initialMode() {
+  try {
+    if (localStorage.getItem(searchPreference) === 'off') return null
+  } catch {
+    // Private browsing may disable storage.
+  }
+  return 'semantic'
+}
+
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [exchanges, setExchanges] = useState([])
   const [waiting, setWaiting] = useState(false)
-  const [mode, setMode] = useState(null)
-  const [modelState, setModelState] = useState('off')
+  const [mode, setMode] = useState(initialMode)
+  const [modelState, setModelState] = useState(mode ? 'loading' : 'off')
   const [progress, setProgress] = useState(0)
   const model = useRef(null)
   const responding = useRef(false)
@@ -54,8 +65,10 @@ export default function ChatWidget() {
         }
       }
     }
-    prepare()
+    if (document.readyState === 'complete') prepare()
+    else window.addEventListener('load', prepare, { once: true })
     return () => {
+      window.removeEventListener('load', prepare)
       controller.abort()
       model.current?.dispose()
       model.current = null
@@ -68,6 +81,12 @@ export default function ChatWidget() {
   }
 
   function changeMode(next) {
+    try {
+      if (!next) localStorage.setItem(searchPreference, 'off')
+      if (next === 'semantic') localStorage.removeItem(searchPreference)
+    } catch {
+      // The selection still applies to the current page.
+    }
     setProgress(0)
     setModelState(next ? 'loading' : 'off')
     setMode(next)
@@ -107,7 +126,7 @@ export default function ChatWidget() {
   }
 
   const modeName = mode === 'semantic' ? 'Semantic search' : 'Local AI'
-  const status = progress ? `Loading · ${Math.round(progress * 100)}%` : 'Loading…'
+  const status = progress ? `Loading ${modeName} · ${Math.round(progress * 100)}%` : `Loading ${modeName}…`
 
   return (
     <div className="portfolio-qa" onKeyDown={(event) => {

@@ -36,6 +36,34 @@ async function embed(text) {
   return vector.map(value => value / norm)
 }
 
+// Cache public passages only. The worker URL changes when encoding code changes.
+async function loadIndex(passages) {
+  let cache
+  try {
+    cache = await caches.open('portfolio-minilm-v1')
+    const saved = await cache.match(self.location.href)
+    if (saved) {
+      const stored = await saved.json()
+      if (JSON.stringify(stored.passages) === JSON.stringify(passages)) {
+        return stored.vectors.map(values => Float32Array.from(values))
+      }
+    }
+  } catch {
+    // Storage can be unavailable or evicted.
+  }
+
+  const vectors = []
+  for (const passage of passages) {
+    vectors.push(await embed(passage))
+    self.postMessage({ progress: vectors.length / passages.length })
+  }
+  if (cache) {
+    const response = Response.json({ passages, vectors: vectors.map(vector => Array.from(vector)) })
+    await cache.put(self.location.href, response).catch(() => {})
+  }
+  return vectors
+}
+
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
@@ -44,11 +72,7 @@ self.onmessage = async ({ data }) => {
       ])
       tokenizer = new Tokenizer(json, config)
       session = await InferenceSession.create(weights, { executionProviders: ['wasm'] })
-      index = []
-      for (const passage of data.passages) {
-        index.push(await embed(passage))
-        self.postMessage({ progress: index.length / data.passages.length })
-      }
+      index = await loadIndex(data.passages)
       self.postMessage({ result: true })
       return
     }
