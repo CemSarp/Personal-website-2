@@ -121,6 +121,21 @@ test('the portfolio Q&A gives current education and evidence-backed project answ
     }
 
     const { answerWithPortfolioAgent } = await vite.ssrLoadModule('/src/chatbot/agent.js')
+    for (const [prompt, expected, url] of [
+      ['does he have any projects', /Yes.*SemEval.*ICF.*Label/, '/projects'],
+      ['hello', /Hi!.*projects.*internships/],
+      ['what can I ask you', /Ask me.*education/],
+      ['where did Cem did his interships', /ASELSAN.*IAS.*BNT/, '/experience'],
+      ['What are his projects', /SemEval.*ICF.*Label/, '/projects'],
+      ['Which projects does Cem have?', /SemEval.*ICF/, '/projects'],
+      ['when did he graduated', /^Cem graduated.*June 2026/, '/about'],
+      ['When did Cem graduate?', /^Cem graduated.*June 2026/, '/about'],
+    ]) {
+      const result = buildAnswer(prompt, 'project-zoomtime')
+      assert.match(result.answer, expected, prompt)
+      assert.equal(result.links[0]?.url, url)
+      assert.equal(await answerWithPortfolioAgent(prompt, 'project-zoomtime', () => assert.fail(prompt), result), null)
+    }
     const stages = []
     const combined = await answerWithPortfolioAgent('Compare his degrees with his ERP work', undefined, (stage, input) => {
       stages.push(stage)

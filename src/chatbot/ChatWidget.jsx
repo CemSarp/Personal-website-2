@@ -9,32 +9,13 @@ const suggestions = [
   'Where did he intern?',
 ]
 
-const preferenceKey = 'portfolio-local-ai'
-
-function shouldPreload() {
-  if (!navigator.gpu || navigator.connection?.saveData) return false
-  try {
-    return localStorage.getItem(preferenceKey) !== 'off'
-  } catch {
-    return true
-  }
-}
-
-function rememberPreference(enabled) {
-  try {
-    localStorage.setItem(preferenceKey, enabled ? 'on' : 'off')
-  } catch {
-    // The current session still works when browser storage is unavailable.
-  }
-}
-
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [exchanges, setExchanges] = useState([])
   const [waiting, setWaiting] = useState(false)
-  const [enabled, setEnabled] = useState(shouldPreload)
-  const [modelState, setModelState] = useState(enabled ? 'scheduled' : 'off')
+  const [enabled, setEnabled] = useState(false)
+  const [modelState, setModelState] = useState('off')
   const [progress, setProgress] = useState(0)
   const model = useRef(null)
   const responding = useRef(false)
@@ -107,7 +88,6 @@ export default function ChatWidget() {
 
   function toggleModel() {
     setModelState(enabled ? 'off' : 'scheduled')
-    rememberPreference(!enabled)
     setEnabled(!enabled)
   }
 
@@ -148,8 +128,8 @@ export default function ChatWidget() {
     scheduled: 'AI queued',
     loading: `Loading AI · ${Math.round(progress * 100)}%`,
     ready: 'Local AI ready',
-    failed: 'Local AI unavailable',
-    off: 'Local AI off',
+    failed: 'AI unavailable · ~437 MB',
+    off: 'Optional local AI · ~437 MB',
   }[modelState]
 
   return (
@@ -205,7 +185,7 @@ export default function ChatWidget() {
             </form>
             {navigator.gpu && (
               <footer className="qa-mode">
-                <span title="Local AI chooses tools and evidence for typed questions. Model files are downloaded once and cached by the browser.">{status}</span>
+                <span title="Local AI chooses tools and evidence for typed questions. The first download uses about 437 MB plus the runtime. Browser cache may be cleared.">{status}</span>
                 <button type="button" onClick={toggleModel}>
                   {enabled ? 'Turn off' : modelState === 'failed' ? 'Retry' : 'Enable'}
                 </button>

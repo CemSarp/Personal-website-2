@@ -129,6 +129,7 @@ export async function answerWithPortfolioAgent(question, previousTopic, infer, f
       links: [...new Map(results.flatMap(({ links = [] }) => links).map(link => [link.url, link])).values()],
     }
   }
+  if (fallback.direct) return null
   return answerQuestion(question, previousTopic, infer, fallback)
 }
 

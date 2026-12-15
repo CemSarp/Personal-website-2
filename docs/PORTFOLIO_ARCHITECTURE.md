@@ -24,7 +24,7 @@ The Home and About pages and the Q&A share `src/content/profile.js` for identity
 
 ### Optional on-device AI and tool calls
 
-On WebGPU-capable browsers, Qwen3.5-0.8B starts in a Web Worker after page load. The first download is about 437 MB of model files plus the WebGPU runtime. The widget respects Data Saver and remembers the visitor’s opt-out. Questions, retrieved evidence, and tool calls stay inside the browser.
+On WebGPU-capable browsers, Qwen3.5-0.8B starts in a Web Worker when a visitor selects Enable. The first download is about 437 MB of model files plus the WebGPU runtime. Each page load starts with local AI off. The widget shows the approximate model size before activation. Questions, retrieved evidence, and tool calls stay inside the browser.
 
 The agent ranks evidence built from the public profile and content collections, then asks the model which allowlisted read-only tools are relevant. Those tools use the same implementations as the public API for education, contact, projects and experience. A browser-only tool also reads skills, course lists and activities. A second constrained model call selects evidence IDs. The UI renders only the selected portfolio facts and trusted links, with verified answers available if the model abstains or fails. Explicit compound questions can be processed clause by clause. Unrecognized tool names and record IDs are ignored. See the [quantized model card](https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f32_1-MLC).
 

@@ -132,7 +132,7 @@ export function buildAnswer(question, previousTopic) {
     })) return { ...buildLowConfidenceAnswer(), blocked: true }
 
     const exact = getExactFactAnswer(question)
-    if (exact && !named.length) return { ...exact, grounded: true }
+    if (exact && !named.length) return { ...exact, grounded: true, direct: true }
 
     if (isContextual) {
         const explicitLink = asksForLinks.test(followUp) || asksForRelease.test(followUp)
